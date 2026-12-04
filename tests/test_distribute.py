@@ -1,10 +1,12 @@
 """Distribution commands: skill installation and MCP registration shapes."""
 
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
 import unittest
+from importlib.resources import files
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,28 +14,106 @@ from ooxml_client import distribute
 from ooxml_client.cli import main
 
 
+CANONICAL_FILES = (
+    "SKILL.md",
+    "skill-manifest.json",
+    "references/cli.md",
+    "references/mcp.md",
+    "references/boundaries.md",
+    "examples/word-review.md",
+    "examples/excel-decision.md",
+    "examples/pptx-boundary-refusal.md",
+)
+
+
+def _sha256(content):
+    return hashlib.sha256(content).hexdigest()
+
+
+def _installed_path(target, relative):
+    return target if relative == "SKILL.md" else target.parent / relative
+
+
+def _relative_files(root):
+    return {str(path.relative_to(root)) for path in root.rglob("*") if path.is_file()}
+
+
 class InstallSkillTests(unittest.TestCase):
-    def test_explicit_target_is_written(self):
+    def test_explicit_target_writes_complete_skill_tree(self):
         with tempfile.TemporaryDirectory() as folder:
-            target = Path(folder) / "skill" / "SKILL.md"
+            target = Path(folder) / "nested" / "skill" / "SKILL.md"
             result = distribute.install_skill(target)
-            self.assertTrue(target.is_file())
+            installed = _relative_files(target.parent)
+            self.assertEqual(installed, set(CANONICAL_FILES))
             self.assertEqual(result["skill"], str(target.resolve()))
 
-    def test_existing_target_is_refused_without_force(self):
+    def test_installed_files_match_packaged_sha256(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "SKILL.md"
-            target.write_text("old", encoding="utf-8")
-            with self.assertRaises(ValueError):
-                distribute.install_skill(target)
-            self.assertEqual(target.read_text(encoding="utf-8"), "old")
+            distribute.install_skill(target)
+            source = files("ooxml_client.skills") / "ooxml"
+            for relative in CANONICAL_FILES:
+                with self.subTest(relative=relative):
+                    packaged = (source / relative).read_bytes()
+                    installed = _installed_path(target, relative).read_bytes()
+                    self.assertEqual(_sha256(installed), _sha256(packaged))
 
-    def test_force_overwrites(self):
+    def test_existing_target_is_refused_before_auxiliary_writes(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "SKILL.md"
             target.write_text("old", encoding="utf-8")
+            sentinel = Path(folder) / "keep.txt"
+            sentinel.write_text("keep", encoding="utf-8")
+            with self.assertRaises(ValueError) as error:
+                distribute.install_skill(target)
+            self.assertIn("skill_exists", str(error.exception))
+            self.assertEqual(target.read_bytes(), b"old")
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
+            self.assertFalse((Path(folder) / "references").exists())
+            self.assertFalse((Path(folder) / "examples").exists())
+
+    def test_force_overwrites_root_and_managed_assets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "SKILL.md"
+            for relative in CANONICAL_FILES:
+                path = _installed_path(target, relative)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"stale")
+            sentinel = Path(folder) / "unrelated.txt"
+            sentinel.write_bytes(b"keep")
             distribute.install_skill(target, force=True)
-            self.assertNotEqual(target.read_text(encoding="utf-8"), "old")
+            source = files("ooxml_client.skills") / "ooxml"
+            for relative in CANONICAL_FILES:
+                with self.subTest(relative=relative):
+                    self.assertEqual(
+                        _installed_path(target, relative).read_bytes(),
+                        (source / relative).read_bytes(),
+                    )
+            self.assertEqual(sentinel.read_bytes(), b"keep")
+
+    def test_missing_root_with_partial_tree_is_refused_and_force_completes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "SKILL.md"
+            partial = Path(folder) / "references" / "cli.md"
+            partial.parent.mkdir(parents=True)
+            partial.write_bytes(b"stale")
+            with self.assertRaises(ValueError) as error:
+                distribute.install_skill(target)
+            self.assertIn("skill_exists", str(error.exception))
+            self.assertEqual(_relative_files(Path(folder)), {"references/cli.md"})
+            self.assertEqual(partial.read_bytes(), b"stale")
+            distribute.install_skill(target, force=True)
+            self.assertEqual(_relative_files(Path(folder)), set(CANONICAL_FILES))
+            source = files("ooxml_client.skills") / "ooxml"
+            self.assertEqual(partial.read_bytes(), (source / "references/cli.md").read_bytes())
+
+    def test_target_basename_must_be_skill_md(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "nested" / "ooxml.md"
+            with self.assertRaises(ValueError) as error:
+                distribute.install_skill(target)
+            self.assertIn("skill_target_invalid", str(error.exception))
+            self.assertFalse(target.parent.exists())
 
     def test_default_target_requires_claude_directory(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -135,8 +215,8 @@ class CliWiringTests(unittest.TestCase):
             with contextlib.redirect_stdout(output):
                 code = main(["install-skill", "--target", str(target)])
             self.assertEqual(code, 0)
-            self.assertTrue(target.is_file())
-            self.assertIn("skill", json.loads(output.getvalue()))
+            self.assertEqual(_relative_files(Path(folder)), set(CANONICAL_FILES))
+            self.assertEqual(json.loads(output.getvalue())["skill"], str(target.resolve()))
 
     def test_register_dry_run_via_cli(self):
         output = io.StringIO()
@@ -158,6 +238,8 @@ class CliWiringTests(unittest.TestCase):
                 code = main(["install-skill", "--target", str(target)])
             self.assertEqual(code, 2)
             self.assertIn("skill_exists", errors.getvalue())
+            self.assertFalse((Path(folder) / "references").exists())
+            self.assertFalse((Path(folder) / "examples").exists())
 
 
 class ActivateTests(unittest.TestCase):

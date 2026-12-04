@@ -130,9 +130,7 @@ class CliTests(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()),
         ):
             factory.return_value.call.return_value = result
-            code = main(
-                ["validate", "--params", '{"path": "a.docx"}', "--fail-on-findings"]
-            )
+            code = main(["validate", "--params", '{"path": "a.docx"}', "--fail-on-findings"])
         self.assertEqual(code, 1)
 
     def test_validate_allow_invalid_keeps_completed_call_at_zero(self):
@@ -144,9 +142,7 @@ class CliTests(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()),
         ):
             factory.return_value.call.return_value = result
-            code = main(
-                ["validate", "--params", '{"path": "a.docx"}', "--allow-invalid"]
-            )
+            code = main(["validate", "--params", '{"path": "a.docx"}', "--allow-invalid"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue()), result)
 
@@ -271,7 +267,9 @@ class ApplyExitCodeTests(unittest.TestCase):
     def test_failed_apply_stderr_carries_first_row_error(self):
         result = {
             "success": False,
-            "failures": [{"index": 0, "success": False, "error": "text.replace find did not match target text"}],
+            "failures": [
+                {"index": 0, "success": False, "error": "text.replace find did not match target text"}
+            ],
         }
         _, _, stderr = self._run(result, [])
         self.assertIn("text.replace find did not match target text", stderr)
@@ -410,6 +408,8 @@ class RenderSubprocessTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        if not (os.environ.get("OOXML_RUNTIME_EXECUTABLE") or os.environ.get("OOXML_RUNTIME_PYTHON")):
+            raise unittest.SkipTest("no configured ooxml runtime on this host")
         cls.cli = shutil.which("ooxml") or str(Path.home() / ".local/ooxml-dev/OOXML/bin/ooxml")
         if not Path(cls.cli).exists():
             raise unittest.SkipTest("no installed ooxml runtime on this host")
@@ -418,17 +418,38 @@ class RenderSubprocessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             doc = Path(folder) / "one-page.docx"
             created = subprocess.run(
-                [self.cli, "apply", "--params", json.dumps(
-                    {"path": str(doc), "output_path": str(doc),
-                     "operation_id": "document.create", "target": "body", "params": {}})],
-                capture_output=True, text=True, timeout=300,
+                [
+                    self.cli,
+                    "apply",
+                    "--params",
+                    json.dumps(
+                        {
+                            "path": str(doc),
+                            "output_path": str(doc),
+                            "operation_id": "document.create",
+                            "target": "body",
+                            "params": {},
+                        }
+                    ),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
             )
             self.assertEqual(created.returncode, 0, created.stderr)
 
             rendered = subprocess.run(
-                [self.cli, "render", "--params", json.dumps(
-                    {"file": str(doc), "provider": "libreoffice", "slides": [99], "output_dir": folder})],
-                capture_output=True, text=True, timeout=300,
+                [
+                    self.cli,
+                    "render",
+                    "--params",
+                    json.dumps(
+                        {"file": str(doc), "provider": "libreoffice", "slides": [99], "output_dir": folder}
+                    ),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=300,
             )
             self.assertEqual(rendered.returncode, 1)
             receipt = json.loads(rendered.stdout)
