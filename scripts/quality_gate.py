@@ -23,14 +23,18 @@ RUFF_SELECT = "E9,F63,F7,F82"
 RUFF_PIN = "ruff==0.16.5"
 
 
-def tool_path(name: str) -> str:
-    found = shutil.which(name)
+def pyright_command() -> list[str]:
+    """Run pyright inside the locked environment so declared dependencies resolve."""
+    found = shutil.which("pyright")
     if found:
-        return found
-    candidate = Path(sys.executable).with_name(name)
+        return [found]
+    uv = shutil.which("uv")
+    if uv:
+        return [uv, "run", "--frozen", "--extra", "dev", "--with", "pyright==1.1.411", "pyright"]
+    candidate = Path(sys.executable).with_name("pyright")
     if candidate.exists():
-        return str(candidate)
-    raise SystemExit(f"{name} not found on PATH or next to {sys.executable}")
+        return [str(candidate)]
+    raise SystemExit(f"pyright not found on PATH, in the uv environment, or next to {sys.executable}")
 
 
 def ruff_command() -> list[str]:
@@ -112,7 +116,7 @@ def run_pyright(update: bool, strict: bool) -> int:
     baseline_key = "pyright_strict_errors" if strict else "pyright_errors"
     label = "pyright strict errors" if strict else "pyright errors"
     cmd = [
-        tool_path("pyright"),
+        *pyright_command(),
         "-p",
         config,
         "--outputjson",
