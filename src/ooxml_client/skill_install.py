@@ -95,11 +95,7 @@ def _publish_file(source, destination):
     if not callable(getattr(os, "replace", None)):
         raise OSError("atomic file replacement is unavailable on this platform")
     content = source.read_bytes()
-    mode = (
-        stat.S_IMODE(destination.stat(follow_symlinks=False).st_mode)
-        if _lexists(destination)
-        else 0o644
-    )
+    mode = stat.S_IMODE(destination.stat(follow_symlinks=False).st_mode) if _lexists(destination) else 0o644
     descriptor, temporary = tempfile.mkstemp(
         prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent
     )
@@ -159,8 +155,7 @@ def _write_error(destination, exc, rollback_failures):
     message = f"Could not write {destination}: {cause}"
     if rollback_failures:
         details = "; ".join(
-            f"{failure['action']} {failure['path']}: {failure['error']}"
-            for failure in rollback_failures
+            f"{failure['action']} {failure['path']}: {failure['error']}" for failure in rollback_failures
         )
         message += f"; rollback failed: {details}"
     return ClientError(

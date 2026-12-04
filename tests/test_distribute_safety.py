@@ -204,8 +204,7 @@ class InstallSkillSafetyTests(unittest.TestCase):
             self.assertIn("injected restore failure", str(error.exception))
             self.assertTrue(
                 any(
-                    failure["action"] == "restore_backup"
-                    and failure["path"].endswith("skill-manifest.json")
+                    failure["action"] == "restore_backup" and failure["path"].endswith("skill-manifest.json")
                     for failure in error.exception.details["rollback_failures"]
                 )
             )
