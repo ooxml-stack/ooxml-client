@@ -25,12 +25,12 @@ RUFF_PIN = "ruff==0.16.5"
 
 def pyright_command() -> list[str]:
     """Run pyright inside the locked environment so declared dependencies resolve."""
-    found = shutil.which("pyright")
-    if found:
-        return [found]
     uv = shutil.which("uv")
     if uv:
         return [uv, "run", "--frozen", "--extra", "dev", "--with", "pyright==1.1.411", "pyright"]
+    found = shutil.which("pyright")
+    if found:
+        return [found]
     candidate = Path(sys.executable).with_name("pyright")
     if candidate.exists():
         return [str(candidate)]
@@ -88,9 +88,7 @@ def run_ruff(update: bool) -> int:
             "--output-format=json",
             *lint_paths(),
         ]
-        result = subprocess.run(
-            cmd, cwd=ROOT, text=True, capture_output=True, check=False
-        )
+        result = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, check=False)
         findings = json.loads(result.stdout or "[]")
         count = len(findings)
         print(f"{label}: {count}")
