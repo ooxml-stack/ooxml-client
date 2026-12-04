@@ -1,44 +1,38 @@
 ---
 name: ooxml
-description: Read, locate, validate and compare OOXML files (pptx, docx, xlsx). Use when the
-  user asks to analyze/inspect/compare/validate Office documents, including Chinese requests
-  such as 分析/检查/比对/校验/读取/定位 Office 文档（pptx/docx/xlsx）.
+description: Work with Office documents (pptx, docx, xlsx) through the local OOXML MCP
+  server and CLI. Use when the user asks to analyze, inspect, locate, compare, validate
+  or apply a constrained operation to an Office document, including Chinese requests
+  such as 分析/检查/比对/校验/读取/定位/修改 Office 文档.
 ---
 
-# OOXML document operations
+# OOXML document operations (customer skill)
 
-## Invocation
+## Priority
 
-Every operation takes one JSON object via `--params '<JSON>'` (or `--params-file <path>`).
-There is no `key=value` syntax.
+1. Default to the local MCP server registered as `ooxml` (tools/list first).
+2. Use the `ooxml` CLI for installation, diagnostics and explicit fallback.
+3. Documents are processed locally. They are never uploaded to a cloud service.
 
-If `ooxml` is not on PATH, run `ooxml --version` first; when the runtime is not on PATH,
-pass `--runtime-python /abs/path/bin/python`.
+## Setup check
+
+- `ooxml --version` — the CLI answers with its version.
+- `ooxml status` — answers with the runtime artifact and the activation state.
+- If either fails, follow README.md (Install with your agent) from the product page.
 
 ## Workflow (in order)
 
-1. Catalogue: `ooxml man --params '{"topic": "operations", "output": "summary"}'`
-   — list operation IDs, descriptions and target types; do not read full schemas first.
-2. Structure: `ooxml inspect --params '{"path": "/abs/x.pptx"}'`
-   — overview; use `{"path": "...", "view": "layout", "output": "summary"}` for PPTX layouts.
-3. Locate: `ooxml locate --params '{"path": "/abs/x.pptx", "view": "slides", "output": "summary", "limit": 20}'`
-   — reuse returned target paths; paginate with `limit`/`offset`.
-4. Read: `ooxml view --params '{"path": "/abs/x.pptx", "target": "slides[0]"}'`
-   — `target` may be an array; `mode` is `detail/summary/text/xml`.
-5. Validate: `ooxml validate --params '{"path": "/abs/x.pptx", "level": "structural"}'`
-   — `level` may be `schema` or `semantic`; always validate before delivering.
-6. Compare: `ooxml diff --params '{"before": "/abs/a.pptx", "after": "/abs/b.pptx"}'`
-   — default `modes` are `["opc","xml","semantic"]`; structural is PPTX-only.
+1. Catalogue: MCP `ooxml_man` or CLI `ooxml man --params '{"topic": "operations", "output": "summary"}'`
+   — list operation IDs and target types; do not read full schemas first.
+2. Structure: `ooxml_inspect` or `ooxml inspect --params '{"path": "/abs/x.pptx"}'`.
+3. Locate: `ooxml_locate` — reuse the returned target paths; paginate with `limit`/`offset`.
+4. Read: `ooxml_view` — `target` may be an array; `mode` is `detail/summary/text/xml`.
+5. Apply (changes only): `ooxml_apply` — always write to a NEW output file.
+6. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
+   before delivering, and report findings before a result.
 
 ## Habits (fail closed)
 
-- Input is read-only: never modify the source file; prove it with an unchanged file hash.
-- Editing is out of scope for this skill. When the user explicitly asks for changes, run
-  `ooxml apply --params '{"path": "...", "output_path": "...", "operation_id": "...", "target": "...", "params": {...}}'`
-  and always write to a new output file.
-- Report validation findings before delivering a result; never ignore findings silently.
-
-## Trigger example
-
-"分析合同.docx" → man(operations) → inspect → locate → view (as needed) → validate → report
-structure, content and validation conclusions.
+- Input is read-only: never modify the source file; prove it with an unchanged hash.
+- Apply is constrained: one operation, one output file. Reject unconstrained change requests.
+- Report the real reason when the engine refuses; never invent an editing capability.

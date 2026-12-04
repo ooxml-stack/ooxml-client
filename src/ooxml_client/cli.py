@@ -15,6 +15,59 @@ from .runtime import runtime_command
 from .status import status as runtime_status
 
 
+def _operation_parsers(commands):
+    for name in COMMANDS:
+        command = commands.add_parser(name, help=f"Call ooxml_{name} with the runtime's JSON parameters")
+        inputs = command.add_mutually_exclusive_group()
+        inputs.add_argument("--params", default=None, help="JSON object of runtime parameters")
+        inputs.add_argument("--params-file", type=Path, help="Read a UTF-8 JSON parameter object from a file")
+    commands.choices["validate"].add_argument(
+        "--strict", action="store_true", help="Compatibility flag; validation failures already exit 1"
+    )
+    commands.choices["validate"].add_argument(
+        "--allow-invalid", action="store_true", help="Exit 0 even when validation passed=false"
+    )
+    commands.choices["validate"].add_argument(
+        "--fail-on-findings", action="store_true", help="Exit 1 when status=passed but findings exist"
+    )
+    commands.choices["apply"].add_argument(
+        "--fail-on-failure",
+        action="store_true",
+        help="Compatibility flag; apply failures already exit 1 with a JSON receipt",
+    )
+
+
+def _distribution_parsers(commands):
+    mcp = commands.add_parser("mcp", help="Run the installed Engine's MCP server over stdio")
+    mcp.add_argument("--profile", choices=["core", "workflow"], default="core")
+    probe = commands.add_parser("probe", help="Probe an MCP profile through the packaged runtime")
+    probe.add_argument("--profile", choices=["core", "workflow", "pdf"], required=True)
+    probe.add_argument("--sample", type=Path, help="Workflow probe source document")
+    register = commands.add_parser("register", help="Register the MCP server with an agent application")
+    register.add_argument("agent", choices=["claude", "codex"])
+    register.add_argument("--scope", choices=["local", "project"], default="local", help="claude only")
+    register.add_argument("--force", action="store_true", help="Replace an existing ooxml registration")
+    register.add_argument("--dry-run", action="store_true", help="Print the write without performing it")
+    skill = commands.add_parser(
+        "install-skill",
+        help="Install the bundled OOXML skill tree beside a target SKILL.md file",
+    )
+    skill.add_argument(
+        "--target",
+        type=Path,
+        default=None,
+        help="Target SKILL.md file; manifest, references, and examples are installed beside it",
+    )
+    skill.add_argument(
+        "--force",
+        action="store_true",
+        help="Replace existing regular files in the complete managed skill tree",
+    )
+    act = commands.add_parser("activate", help="Install a delivery license file")
+    act.add_argument("--license", type=Path, required=True, help="Path to the license file")
+    commands.add_parser("status", help="Report activation and real runtime serving status")
+
+
 def _parser():
     parser = argparse.ArgumentParser(
         description="Office operations using a separately installed local Engine.",
@@ -29,49 +82,8 @@ def _parser():
         "--timeout", type=float, default=120, help="Per-operation timeout in seconds (default: 120)"
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in COMMANDS:
-        command = commands.add_parser(name, help=f"Call ooxml_{name} with the runtime's JSON parameters")
-        inputs = command.add_mutually_exclusive_group()
-        inputs.add_argument("--params", default=None, help="JSON object of runtime parameters")
-        inputs.add_argument("--params-file", type=Path, help="Read a UTF-8 JSON parameter object from a file")
-    commands.choices["validate"].add_argument(
-        "--strict",
-        action="store_true",
-        help="Compatibility flag; validation failures already exit 1",
-    )
-    commands.choices["validate"].add_argument(
-        "--allow-invalid",
-        action="store_true",
-        help="Exit 0 for a completed validation even when passed=false",
-    )
-    commands.choices["validate"].add_argument(
-        "--fail-on-findings",
-        action="store_true",
-        help="Also exit 1 when status=passed but findings are present",
-    )
-    commands.choices["apply"].add_argument(
-        "--fail-on-failure",
-        action="store_true",
-        help="Compatibility flag. Apply failures already exit 1; the JSON receipt is still printed",
-    )
-    mcp = commands.add_parser("mcp", help="Run the installed Engine's MCP server over stdio")
-    mcp.add_argument("--profile", choices=["core", "workflow"], default="core")
-    probe = commands.add_parser("probe", help="Probe an MCP profile through the packaged runtime")
-    probe.add_argument("--profile", choices=["core", "workflow", "pdf"], required=True)
-    probe.add_argument("--sample", type=Path, help="Workflow probe source document")
-    register = commands.add_parser("register", help="Register the MCP server with an agent application")
-    register.add_argument("agent", choices=["claude", "codex"])
-    register.add_argument("--scope", choices=["local", "project"], default="local", help="claude only")
-    register.add_argument("--force", action="store_true", help="Replace an existing ooxml registration")
-    register.add_argument("--dry-run", action="store_true", help="Print the write without performing it")
-    skill = commands.add_parser(
-        "install-skill", help="Copy the bundled SKILL.md where your agent discovers skills"
-    )
-    skill.add_argument("--target", type=Path, default=None, help="Explicit SKILL.md path")
-    skill.add_argument("--force", action="store_true", help="Overwrite an existing SKILL.md")
-    act = commands.add_parser("activate", help="Install a delivery license file")
-    act.add_argument("--license", type=Path, required=True, help="Path to the license file")
-    commands.add_parser("status", help="Report activation and real runtime serving status")
+    _operation_parsers(commands)
+    _distribution_parsers(commands)
     return parser
 
 

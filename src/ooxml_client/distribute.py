@@ -8,10 +8,10 @@ the runtime or touch document content.
 import shutil
 import subprocess
 import sys
-from importlib.resources import files
 from pathlib import Path
 
 from .errors import ClientError
+from .skill_install import install_skill as _install_skill
 
 CODEX_CONFIG = Path.home() / ".codex" / "config.toml"
 CLAUDE_SKILLS = Path.home() / ".claude" / "skills"
@@ -36,10 +36,6 @@ def _mcp_command(runtime_python=None, runtime_executable=None):
     if runtime_python:
         parts.append(f"--runtime-python={runtime_python}")
     return parts + MCP_ARGS
-
-
-def _skill_resource():
-    return files("ooxml_client.skills") / "ooxml" / "SKILL.md"
 
 
 def _exists_error(kind, message):
@@ -180,22 +176,17 @@ def register_codex(force=False, dry_run=False, runtime_python=None, runtime_exec
 
 
 def install_skill(target=None, force=False):
-    """Copy the bundled SKILL.md where the agent looks for skills."""
+    """Install the complete bundled skill tree beside a target SKILL.md file."""
     path = Path(target).expanduser() if target else CLAUDE_SKILLS / SERVER_NAME / "SKILL.md"
+    if path.name != "SKILL.md":
+        raise _exists_error("skill_target_invalid", f"Target must end with SKILL.md: {path}")
     if target is None and not CLAUDE_SKILLS.parent.exists():
         raise _exists_error(
             "skill_target_missing",
             "~/.claude/skills is missing; create it, or pass "
             "--target <project>/.claude/skills/ooxml/SKILL.md.",
         )
-    if path.exists() and not force:
-        raise _exists_error("skill_exists", f"{path} already exists; use --force to overwrite it.")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(_skill_resource().read_text(encoding="utf-8"), encoding="utf-8")
-    except OSError as exc:
-        raise ClientError("skill_write_failed", f"Could not write {path}: {exc}") from exc
-    return {"skill": str(path.resolve()), "next": ["The skill takes effect in your next agent session."]}
+    return _install_skill(path, force)
 
 
 def activate(license_file):
