@@ -27,12 +27,17 @@ description: Work with Office documents (pptx, docx, xlsx) through the local OOX
 2. Structure: `ooxml_inspect` or `ooxml inspect --params '{"path": "/abs/x.pptx"}'`.
 3. Locate: `ooxml_locate` — reuse the returned target paths; paginate with `limit`/`offset`.
 4. Read: `ooxml_view` — `target` may be an array; `mode` is `detail/summary/text/xml`.
-5. Apply (changes only): `ooxml_apply` — always write to a NEW output file.
+5. Apply (changes only): `ooxml_apply` — write to a NEW output file and inspect
+   `delivery_evidence.verdict`.
 6. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
    before delivering, and report findings before a result.
 
 ## Habits (fail closed)
 
-- Input is read-only: never modify the source file; prove it with an unchanged hash.
-- Apply is constrained: one operation, one output file. Reject unconstrained change requests.
+- Input is read-only: never modify the source file unless the user explicitly
+  opts into in-place editing.
+- Apply is constrained: one operation, one distinct output file. Reject
+  unconstrained change requests and do not pass plans unless explicitly asked.
+- Treat `blocked` as failure. For `inspection_only`, report the unchecked
+  evidence and do not claim full delivery.
 - Report the real reason when the engine refuses; never invent an editing capability.

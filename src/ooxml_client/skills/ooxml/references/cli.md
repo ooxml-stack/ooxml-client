@@ -19,6 +19,11 @@ There is no `key=value` syntax.
 - `ooxml validate` — `{"level": "structural"}` or `"semantic"`; always validate first.
 - `ooxml apply` — one constrained operation to a NEW output file:
   `{"path": "...", "output_path": "...", "operation_id": "...", "target": "...", "params": {...}}`.
+  The default policy refuses in-place writes and multi-operation plans. Use
+  `--allow-in-place` or `--allow-plan` only when the user explicitly requests
+  those lower-level runtime behaviours. `blocked` evidence exits nonzero.
+  `inspection_only` exits 0 with a warning and remains distinguishable in the
+  JSON receipt. Use `--strict-deliverable` when every evidence check must pass.
 
 ## Fallback rule
 

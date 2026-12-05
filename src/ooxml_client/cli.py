@@ -7,6 +7,12 @@ import sys
 from pathlib import Path
 
 from . import __version__, distribute
+from .apply_policy import (
+    ApplyPolicyError,
+    check_delivery_receipt,
+    flags_from_env,
+    validate_apply_params,
+)
 from .client import COMMANDS, Client
 from .transport import _invalid_constant
 from .errors import ClientError
@@ -34,6 +40,26 @@ def _operation_parsers(commands):
         "--fail-on-failure",
         action="store_true",
         help="Compatibility flag; apply failures already exit 1 with a JSON receipt",
+    )
+    commands.choices["apply"].add_argument(
+        "--allow-in-place",
+        action="store_true",
+        help="Allow output_path to equal path or be omitted",
+    )
+    commands.choices["apply"].add_argument(
+        "--allow-plan",
+        action="store_true",
+        help="Allow an explicit multi-operation plan",
+    )
+    commands.choices["apply"].add_argument(
+        "--inspect-only",
+        action="store_true",
+        help="Compatibility flag; non-blocked incomplete evidence already exits 0 with a warning",
+    )
+    commands.choices["apply"].add_argument(
+        "--strict-deliverable",
+        action="store_true",
+        help="Exit 1 unless every delivery evidence check passed",
     )
 
 
@@ -153,12 +179,42 @@ def _dispatch(args):
         )
     if args.command == "status":
         return runtime_status(args.runtime_python, args.runtime_executable, timeout=args.timeout)
+    params = _params(args)
+    if args.command == "apply":
+        env_allow_in_place, env_allow_plan = flags_from_env()
+        validate_apply_params(
+            params,
+            allow_in_place=args.allow_in_place or env_allow_in_place,
+            allow_plan=args.allow_plan or env_allow_plan,
+        )
     client = Client(
         args.runtime_python,
         runtime_executable=args.runtime_executable,
         timeout=args.timeout,
     )
-    return client.call("ooxml_" + args.command, _params(args))
+    return client.call("ooxml_" + args.command, params)
+
+
+def _apply_delivery_failed(args, params, result) -> bool:
+    if params.get("dry_run") is True or args.inspect_only:
+        return False
+    env_allow_in_place, _ = flags_from_env()
+    try:
+        verdict = check_delivery_receipt(
+            result,
+            allow_in_place=args.allow_in_place or env_allow_in_place,
+            strict=args.strict_deliverable,
+        )
+    except ApplyPolicyError as exc:
+        print(f"Apply delivery evidence blocked: {exc}", file=sys.stderr)
+        return True
+    if verdict == "inspection_only":
+        print(
+            "Apply saved output, but delivery evidence is inspection_only; "
+            "not_checked checks remain.",
+            file=sys.stderr,
+        )
+    return False
 
 
 def main(argv=None):
@@ -171,6 +227,7 @@ def main(argv=None):
             os.environ["OOXML_MCP_PROFILE"] = args.profile
             os.execv(command[0], command)
         result = _dispatch(args)
+        params = _params(args) if args.command == "apply" else None
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         if (
             args.command == "validate"
@@ -186,6 +243,8 @@ def main(argv=None):
         if args.command == "apply" and _apply_failed(result):
             print(f"Apply reported failure: {_apply_failure_reason(result)}", file=sys.stderr)
             return 1
+        if args.command == "apply" and _apply_delivery_failed(args, params, result):
+            return 1
         if args.command == "render" and result.get("status") == "failed":
             print("Render reported failure.", file=sys.stderr)
             return 1
@@ -193,6 +252,9 @@ def main(argv=None):
     except ClientError as exc:
         print(json.dumps({"error": exc.as_dict()}), file=sys.stderr)
         return 1
+    except ApplyPolicyError as exc:
+        print(json.dumps({"error": {"kind": "safe_apply_refused", "message": str(exc)}}), file=sys.stderr)
+        return 2
     except (ValueError, OSError) as exc:
         print(json.dumps({"error": {"kind": "client_input", "message": str(exc)}}), file=sys.stderr)
         return 2
