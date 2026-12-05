@@ -237,7 +237,7 @@ class ApplyExitCodeTests(unittest.TestCase):
             contextlib.redirect_stderr(errors),
         ):
             factory.return_value.call.return_value = result
-            code = main(["apply", "--params", '{"path": "a.pptx"}', *extra])
+            code = main(["apply", "--params", '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}', *extra])
         return code, output.getvalue(), errors.getvalue()
 
     def test_fail_on_failure_exits_nonzero_for_a_noop_receipt(self):
@@ -252,7 +252,11 @@ class ApplyExitCodeTests(unittest.TestCase):
         self.assertIn("failure", stderr)
 
     def test_fail_on_failure_keeps_successful_applies_at_exit_zero(self):
-        result = {"success": True, "save_status": "saved"}
+        result = {
+            "success": True,
+            "save_status": "saved",
+            "delivery_evidence": {"verdict": "deliverable", "checks": {}},
+        }
         code, stdout, _ = self._run(result, ["--fail-on-failure"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(stdout), result)
@@ -286,7 +290,7 @@ class ApplyPartialFailureTests(unittest.TestCase):
             contextlib.redirect_stderr(errors),
         ):
             factory.return_value.call.return_value = result
-            code = main(["apply", "--params", '{"path": "a.pptx"}', *extra])
+            code = main(["apply", "--params", '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}', *extra])
         return code, json.loads(output.getvalue()), errors.getvalue()
 
     def test_partial_plan_with_failed_count_exits_nonzero(self):
@@ -308,12 +312,16 @@ class ApplyPartialFailureTests(unittest.TestCase):
                 "save_status": "saved",
                 "verification_status": "verified",
                 "validation": {"passed": True},
+                "delivery_evidence": {"verdict": "deliverable", "checks": {}},
             }
         )
         self.assertEqual(code, 0)
 
     def test_missing_failed_count_defaults_to_zero(self):
-        code, _, _ = self._run({"success": True})
+        code, _, _ = self._run({
+            "success": True,
+            "delivery_evidence": {"verdict": "deliverable", "checks": {}},
+        })
         self.assertEqual(code, 0)
 
     def test_failed_create_verification_exits_nonzero_after_saving(self):
@@ -364,6 +372,7 @@ class ApplyPartialFailureTests(unittest.TestCase):
             "verification_status": "unverified",
             "saved_but_unusable": False,
             "operation_id": "presentation.create",
+            "delivery_evidence": {"verdict": "deliverable", "checks": {}},
         }
         code, receipt, _ = self._run(result)
         self.assertEqual(code, 0)

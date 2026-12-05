@@ -3,7 +3,12 @@
 ## Supported
 
 - Reading, locating, comparing and validating OOXML packages (pptx, docx, xlsx).
-- Constrained apply: one proven operation per call, always to a new output file.
+- Constrained apply: one proven operation per call, always to a new output file
+  unless in-place mode is explicitly requested.
+- Delivery evidence: `deliverable` means the mutation, save, source preservation,
+  target readback and structural validation checks passed. `inspection_only`
+  means the file was saved but some checks were not run. It is not a visual or
+  native Office compatibility claim.
 - Local execution with one activated delivery license; works offline afterwards.
 
 ## Not supported
