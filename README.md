@@ -33,18 +33,61 @@ Engine distribution and its dependencies retain their own licenses.
 ## Connect an agent (Claude Code / Codex)
 
 With an authorized runtime installed and `OOXML_RUNTIME_PYTHON` set, write the
-agent configuration and install the bundled skill (one-time config writes):
+agent configuration and install the complete bundled skill (one-time writes):
 
 ```sh
-ooxml register claude     # or: ooxml register codex
-ooxml install-skill       # or: ooxml install-skill --target <project>/.claude/skills/ooxml/SKILL.md
+ooxml register claude
+# or: ooxml register codex
+ooxml install-skill
+# or: ooxml install-skill --target <project>/.claude/skills/ooxml/SKILL.md
 ```
 
 `register` carries the configured runtime into the registration and refuses an
-existing `ooxml` server unless `--force` is given. `install-skill` refuses an
-existing SKILL.md unless `--force` is given. The skill takes effect in your
-next agent session; the registration carries `--runtime-python` so the spawned
-MCP server finds the runtime without extra environment.
+existing `ooxml` server unless `--force` is given. The default skill target is
+`~/.claude/skills/ooxml/SKILL.md`. `--target` names a `SKILL.md` file path, not a
+directory; the complete skill directory is installed beside that file:
+
+```text
+<target-parent>/
+  SKILL.md
+  skill-manifest.json
+  references/
+    cli.md
+    mcp.md
+    boundaries.md
+  examples/
+    word-review.md
+    excel-decision.md
+    pptx-boundary-refusal.md
+```
+
+The bundled `skill-manifest.json` declares `name` `ooxml`, version `0.1.0`,
+`requires_client` `>=0.1.50,<0.2.0`, and `requires_mcp_contract` `1`. The
+references describe MCP and CLI behavior and the supported boundary; the
+examples cover the proven Word review, Excel decision-cell, and PowerPoint
+boundary-refusal workflows.
+
+`install-skill` preflights the complete managed tree before writing. Any
+existing managed path, including an auxiliary file when `SKILL.md` is missing,
+is refused without `--force`. `--force` atomically replaces the directory entry
+for each existing regular file in the eight managed leaf paths, so a hard-linked
+external file is not modified, and unrelated siblings remain untouched.
+Symlinked target roots or managed parents, symlinked managed files, directories
+at managed leaves, and files at managed parents are invalid even with `--force`.
+A successful install leaves the complete managed tree. If a write fails, the
+installer best-effort restores managed files already replaced and removes the
+managed files and directories it newly created; if cleanup or restoration
+cannot complete, it reports `skill_write_failed` with rollback failure details
+while retaining the original write cause. Pre-existing partial-tree content not
+touched by the attempt is left as it was. The skill takes effect in your next
+agent session; the registration carries `--runtime-python` so the spawned MCP
+server finds the runtime without extra environment.
+
+The skill is MCP-first: discover the local `ooxml` tools, use the CLI for
+installation, diagnostics, or explicit fallback, and process documents locally
+without cloud upload. Apply is constrained to one explicit operation and a new
+output file; validate the saved result before delivery. If the Engine cannot
+perform an operation, report the real refusal instead of inventing capability.
 
 `--runtime-python` is a global option and must come **before** the subcommand
 (`ooxml --runtime-python /path register claude`); placing it after the

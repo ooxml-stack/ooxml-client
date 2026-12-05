@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Consolidate the customer-facing OOXML agent skill into the client as the single
+  canonical packaged skill tree, including references, examples, and manifest.
+- Extend `ooxml install-skill` to install the complete skill tree with safe
+  collision handling, symlink and hard-link protection, and rollback reporting.
+
 ## 0.1.0 - 2026-10-05
 
 - Provide CLI, Python, and MCP access to the separately installed OOXML Engine.
