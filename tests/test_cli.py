@@ -237,7 +237,14 @@ class ApplyExitCodeTests(unittest.TestCase):
             contextlib.redirect_stderr(errors),
         ):
             factory.return_value.call.return_value = result
-            code = main(["apply", "--params", '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}', *extra])
+            code = main(
+                [
+                    "apply",
+                    "--params",
+                    '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}',
+                    *extra,
+                ]
+            )
         return code, output.getvalue(), errors.getvalue()
 
     def test_fail_on_failure_exits_nonzero_for_a_noop_receipt(self):
@@ -290,7 +297,14 @@ class ApplyPartialFailureTests(unittest.TestCase):
             contextlib.redirect_stderr(errors),
         ):
             factory.return_value.call.return_value = result
-            code = main(["apply", "--params", '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}', *extra])
+            code = main(
+                [
+                    "apply",
+                    "--params",
+                    '{"path": "a.pptx", "output_path": "b.pptx", "operation_id": "text.set_container"}',
+                    *extra,
+                ]
+            )
         return code, json.loads(output.getvalue()), errors.getvalue()
 
     def test_partial_plan_with_failed_count_exits_nonzero(self):
@@ -318,10 +332,12 @@ class ApplyPartialFailureTests(unittest.TestCase):
         self.assertEqual(code, 0)
 
     def test_missing_failed_count_defaults_to_zero(self):
-        code, _, _ = self._run({
-            "success": True,
-            "delivery_evidence": {"verdict": "deliverable", "checks": {}},
-        })
+        code, _, _ = self._run(
+            {
+                "success": True,
+                "delivery_evidence": {"verdict": "deliverable", "checks": {}},
+            }
+        )
         self.assertEqual(code, 0)
 
     def test_failed_create_verification_exits_nonzero_after_saving(self):

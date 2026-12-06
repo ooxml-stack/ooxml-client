@@ -17,14 +17,11 @@ def validate_apply_params(
     allow_in_place: bool = False,
     allow_plan: bool = False,
 ) -> None:
-    """Require one operation and a distinct output unless explicitly opted out."""
+    """Require a distinct output unless the caller explicitly opts into in-place."""
+    del allow_plan  # Compatibility with older callers; plans no longer need an opt-in.
     if params.get("dry_run") is True:
         return
     plan = params.get("plan")
-    if plan is not None and not allow_plan:
-        raise ApplyPolicyError(
-            "Client safe mode refuses plan apply by default; pass --allow-plan for an explicit plan."
-        )
     operation = params.get("operation_id") or params.get("operation")
     if plan is None and not operation:
         raise ApplyPolicyError("Apply requires operation_id or operation.")

@@ -22,22 +22,27 @@ description: Work with Office documents (pptx, docx, xlsx) through the local OOX
 
 ## Workflow (in order)
 
-1. Catalogue: MCP `ooxml_man` or CLI `ooxml man --params '{"topic": "operations", "output": "summary"}'`
-   — list operation IDs and target types; do not read full schemas first.
-2. Structure: `ooxml_inspect` or `ooxml inspect --params '{"path": "/abs/x.pptx"}'`.
-3. Locate: `ooxml_locate` — reuse the returned target paths; paginate with `limit`/`offset`.
-4. Read: `ooxml_view` — `target` may be an array; `mode` is `detail/summary/text/xml`.
-5. Apply (changes only): `ooxml_apply` — write to a NEW output file and inspect
-   `delivery_evidence.verdict`.
-6. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
+1. Inspect and view once: call `ooxml_inspect` for structure, then `ooxml_locate`
+   for target paths and `ooxml_view` for the needed details. Reuse the returned
+   paths; `view.target` may be an array and `mode` is `detail/summary/text/xml`.
+2. Catalogue only if needed: use MCP `ooxml_man` or CLI
+   `ooxml man --params '{"topic": "operations", "output": "summary"}'` for operation
+   IDs and target types.
+3. Apply changes to a distinct output file: use `ooxml_apply` with one
+   `operation_id`, or, when multiple changes are needed, one
+   `apply(plan=[...], output_path=...)` call as a single atomic transaction.
+   Inspect `delivery_evidence.verdict`.
+4. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
    before delivering, and report findings before a result.
 
 ## Habits (fail closed)
 
 - Input is read-only: never modify the source file unless the user explicitly
-  opts into in-place editing.
-- Apply is constrained: one operation, one distinct output file. Reject
-  unconstrained change requests and do not pass plans unless explicitly asked.
+  opts into in-place editing. An omitted `output_path` or one equal to `path` is
+  refused by default.
+- Apply is constrained to a distinct output file. Reject unconstrained change
+  requests; keep multiple changes in one plan transaction rather than separate
+  writes.
 - Treat `blocked` as failure. For `inspection_only`, report the unchecked
   evidence and do not claim full delivery.
 - Report the real reason when the engine refuses; never invent an editing capability.

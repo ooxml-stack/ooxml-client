@@ -49,7 +49,7 @@ def _operation_parsers(commands):
     commands.choices["apply"].add_argument(
         "--allow-plan",
         action="store_true",
-        help="Allow an explicit multi-operation plan",
+        help="Compatibility flag; plans to a distinct output are allowed by default",
     )
     commands.choices["apply"].add_argument(
         "--inspect-only",
@@ -210,8 +210,7 @@ def _apply_delivery_failed(args, params, result) -> bool:
         return True
     if verdict == "inspection_only":
         print(
-            "Apply saved output, but delivery evidence is inspection_only; "
-            "not_checked checks remain.",
+            "Apply saved output, but delivery evidence is inspection_only; not_checked checks remain.",
             file=sys.stderr,
         )
     return False
