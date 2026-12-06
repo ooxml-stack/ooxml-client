@@ -9,4 +9,4 @@ Task: flip one draft line to REVIEWED and deliver a validated new file.
 4. `ooxml_validate` the output (structural).
 5. Report: unchanged input hash, new output path, validation result.
 
-The engine refuses an unconstrained rewrite; apply is one operation per call.
+The engine refuses an unconstrained rewrite; this review needs only one operation.

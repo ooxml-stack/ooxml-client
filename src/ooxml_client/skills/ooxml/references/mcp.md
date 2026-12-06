@@ -17,10 +17,9 @@ remote MCP). Both profiles run on the customer Mac and share one license state.
 
 ## Discovery
 
-1. initialize, then `tools/list`.
-2. Call the exact returned tool names with the exact returned schemas.
-3. The tool collection must match `mcp-contract.json` shipped by the client
-   release; a mismatch means the release is inconsistent — stop and report.
+1. Initialize, then discover the available tools with `tools/list`.
+2. Call the exact tool names returned by `tools/list` and use the exact schemas
+   returned for those tools. Do not check for a local contract filename.
 
 ## Guarantees
 

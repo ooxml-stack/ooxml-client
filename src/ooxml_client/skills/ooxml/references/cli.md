@@ -17,13 +17,17 @@ There is no `key=value` syntax.
 - `ooxml view` — read a target (`mode`: `detail/summary/text/xml`); `target` may be an array.
 - `ooxml diff` — compare two documents (`modes`: `["opc","xml","semantic"]`).
 - `ooxml validate` — `{"level": "structural"}` or `"semantic"`; always validate first.
-- `ooxml apply` — one constrained operation to a NEW output file:
-  `{"path": "...", "output_path": "...", "operation_id": "...", "target": "...", "params": {...}}`.
-  The default policy refuses in-place writes and multi-operation plans. Use
-  `--allow-in-place` or `--allow-plan` only when the user explicitly requests
-  those lower-level runtime behaviours. `blocked` evidence exits nonzero.
-  `inspection_only` exits 0 with a warning and remains distinguishable in the
-  JSON receipt. Use `--strict-deliverable` when every evidence check must pass.
+- `ooxml apply` — one constrained operation, or one atomic plan when multiple
+  changes are needed, written to a distinct output file:
+  `{"path": "...", "output_path": "...", "operation_id": "...", "target": "...", "params": {...}}`
+  or `{"path": "...", "output_path": "...", "plan": [...]}`.
+  Plans to a distinct output are allowed by default. The default policy refuses
+  in-place writes: omitting `output_path` or setting it equal to `path` requires
+  explicit `--allow-in-place` or `OOXML_ALLOW_IN_PLACE=1`. `--allow-plan` remains
+  only as a compatibility flag and is not required. `blocked` evidence exits
+  nonzero. `inspection_only` exits 0 with a warning and remains distinguishable
+  in the JSON receipt. Use `--strict-deliverable` when every evidence check must
+  pass.
 
 ## Fallback rule
 
