@@ -226,6 +226,146 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class CapabilityPassthroughTests(unittest.TestCase):
+    """Typed M2/M3 flags merge into runtime params before the client call."""
+
+    def _run(self, argv, result=None):
+        output, errors = io.StringIO(), io.StringIO()
+        with (
+            patch("ooxml_client.cli.Client") as factory,
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(errors),
+        ):
+            factory.return_value.call.return_value = result or {"status": "ok"}
+            try:
+                code = main(argv)
+            except SystemExit as exc:
+                code = exc.code
+        return code, factory, output.getvalue(), errors.getvalue()
+
+    def test_view_flags_map_all_pagination_parameters(self):
+        code, factory, _, _ = self._run(
+            [
+                "view",
+                "--params",
+                '{"path": "b.xlsx", "mode": "text"}',
+                "--offset-block",
+                "2",
+                "--limit-blocks",
+                "4",
+                "--offset-row",
+                "6",
+                "--limit-rows",
+                "8",
+            ]
+        )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_view",
+            {
+                "path": "b.xlsx",
+                "mode": "text",
+                "offset_block": 2,
+                "limit_blocks": 4,
+                "offset_row": 6,
+                "limit_rows": 8,
+            },
+        )
+
+    def test_view_flags_work_with_params_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "params.json"
+            path.write_text('{"path": "long.docx", "mode": "text"}', encoding="utf-8")
+            code, factory, _, _ = self._run(
+                ["view", "--params-file", str(path), "--offset-block", "3", "--limit-blocks", "5"]
+            )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_view",
+            {"path": "long.docx", "mode": "text", "offset_block": 3, "limit_blocks": 5},
+        )
+
+    def test_conflicting_view_flag_fails_before_launch(self):
+        code, factory, _, stderr = self._run(
+            ["view", "--params", '{"path": "a.docx", "offset_block": 1}', "--offset-block", "2"]
+        )
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertEqual(json.loads(stderr)["error"]["kind"], "client_input")
+        self.assertIn("conflicts", stderr)
+
+    def test_apply_default_recalculate_is_affected(self):
+        receipt = {"success": True, "delivery_evidence": {"verdict": "deliverable", "checks": {}}}
+        code, factory, _, _ = self._run(
+            [
+                "apply",
+                "--params",
+                '{"path": "a.xlsx", "output_path": "b.xlsx", "operation_id": "cell.set_value"}',
+            ],
+            receipt,
+        )
+        self.assertEqual(code, 0)
+        params = factory.return_value.call.call_args.args[1]
+        self.assertEqual(params["recalculate"], "affected")
+
+    def test_apply_explicit_recalculate_overrides_default(self):
+        receipt = {"success": True, "delivery_evidence": {"verdict": "deliverable", "checks": {}}}
+        code, factory, _, _ = self._run(
+            [
+                "apply",
+                "--params",
+                '{"path": "a.xlsx", "output_path": "b.xlsx", "operation_id": "cell.set_value"}',
+                "--recalculate",
+                "none",
+            ],
+            receipt,
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(factory.return_value.call.call_args.args[1]["recalculate"], "none")
+
+    def test_apply_conflicting_recalculate_fails_before_launch(self):
+        code, factory, _, stderr = self._run(
+            [
+                "apply",
+                "--params",
+                '{"path": "a.xlsx", "output_path": "b.xlsx", "operation_id": "cell.set_value", '
+                '"recalculate": "all"}',
+                "--recalculate",
+                "none",
+            ]
+        )
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("conflicts", stderr)
+
+    def test_man_include_escape_hatches_maps_true(self):
+        code, factory, _, _ = self._run(
+            ["man", "--params", '{"topic": "operations"}', "--include-escape-hatches"]
+        )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_man", {"topic": "operations", "include_escape_hatches": True}
+        )
+
+    def test_invalid_recalculate_exits_two_before_launch(self):
+        code, factory, _, stderr = self._run(["apply", "--recalculate", "sometimes"])
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("invalid choice", stderr)
+
+    def test_negative_offset_exits_two_before_launch(self):
+        code, factory, _, stderr = self._run(["view", "--offset-row", "-1"])
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("zero or greater", stderr)
+
+    def test_nonpositive_limit_exits_two_before_launch(self):
+        code, factory, _, stderr = self._run(["view", "--limit-blocks", "0"])
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("greater than zero", stderr)
+
+
 class ApplyExitCodeTests(unittest.TestCase):
     """A failed apply must be observable from the shell when explicitly requested."""
 
