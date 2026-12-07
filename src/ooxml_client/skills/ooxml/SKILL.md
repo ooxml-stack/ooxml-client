@@ -20,20 +20,63 @@ description: Work with Office documents (pptx, docx, xlsx) through the local OOX
 - `ooxml status` — answers with the runtime artifact and the activation state.
 - If either fails, follow README.md (Install with your agent) from the product page.
 
-## Workflow (in order)
+## Single-file loop
+
+Use `inspect/view -> apply(plan/create + $id) -> validate -> render selected pages`
+for each source. Reuse returned target paths; do not mix snapshots.
 
 1. Inspect and view once: call `ooxml_inspect` for structure, then `ooxml_locate`
-   for target paths and `ooxml_view` for the needed details. Reuse the returned
-   paths; `view.target` may be an array and `mode` is `detail/summary/text/xml`.
+   for target paths. Reuse the returned paths; `view.target` may be an array and
+   `mode` is `detail/summary/text/xml`.
 2. Catalogue only if needed: use MCP `ooxml_man` or CLI
-   `ooxml man --params '{"topic": "operations", "output": "summary"}'` for operation
-   IDs and target types.
-3. Apply changes to a distinct output file: use `ooxml_apply` with one
-   `operation_id`, or, when multiple changes are needed, one
-   `apply(plan=[...], output_path=...)` call as a single atomic transaction.
-   Inspect `delivery_evidence.verdict`.
+   `ooxml man --params '{"topic": "operations", "output": "summary"}'`. Add
+   `include_escape_hatches=true` / `--include-escape-hatches` only when the normal
+   catalogue cannot express the task.
+3. Write with one call: prefer one `apply(plan=[...], output_path=...)` atomic
+   transaction. A create operation can be step 0; later steps may refer to the
+   created object with `$id` aliases instead of a pre-existing target. Inspect
+   `delivery_evidence.verdict`.
+   Use one `table.set_cells` plan operation for bulk table fill. Its target is a
+   DOCX table (`tables[N]`) or a PPTX table shape/table
+   (`slides[N].shapes[M]` or `slides[N].shapes[M].table`). Params are exactly
+   one of `cells: [{"row": R, "col": C, "text": "..."}]` or rectangular
+   `rows: [["..."]]` with optional zero-based `start_row` and `start_col`
+   (defaults 0). Duplicate, merged, out-of-bounds, or malformed coordinates fail
+   closed; cell styles, runs, and table borders are preserved.
+   For PPTX text frames, prefer one `slide.set_texts` operation with target
+   `slides[N]` and params
+   `{"updates": [{"shape": "slides[N].shapes[M]", "text": "..."}]}`. Every
+   update must map an explicit non-table text-frame shape on that same slide.
+   Use `table.set_cells` for tables.
 4. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
    before delivering, and report findings before a result.
+5. Render as needed: use `ooxml_render` for selected pages/slides when visual
+   confirmation matters. Render only current output, and describe the selected
+   scope accurately.
+
+## Reading by format
+
+- PPTX: `ooxml_view(target="slides[N]", mode="summary")` returns the compact
+  spatial skeleton. Use `mode="text"` for complete slide text and `mode="detail"`
+  for target facts.
+- XLSX: use `mode="text"` with `offset_row` and `limit_rows` to paginate large
+  sheets; offsets are zero-based and limits are positive.
+- DOCX: use `mode="text"` with `offset_block` and `limit_blocks` to paginate long
+  text; offsets are zero-based and limits are positive.
+
+## Runtime capability
+
+The bulk table and slide-text operations above require an M3-capable runtime.
+Older runtimes may reject the unknown operation or params; inspect the runtime
+catalogue before relying on them. Do not infer support from the client version.
+
+## XLSX recalculation
+
+Apply defaults to `recalculate="affected"` for XLSX outputs. This recalculates
+affected formula cells with the installed `python_xlsx_eval` engine, not native
+Excel. Use `"all"` deliberately when the whole workbook needs recalculation;
+use `"none"` only when no recalculation is intended. Native Excel calculation is
+not implied.
 
 ## Habits (fail closed)
 
@@ -43,6 +86,8 @@ description: Work with Office documents (pptx, docx, xlsx) through the local OOX
 - Apply is constrained to a distinct output file. Reject unconstrained change
   requests; keep multiple changes in one plan transaction rather than separate
   writes.
+- Keep each plan's `snapshot_id` aligned with the previous call's returned
+  snapshot when the runtime requires it.
 - Treat `blocked` as failure. For `inspection_only`, report the unchecked
   evidence and do not claim full delivery.
 - Report the real reason when the engine refuses; never invent an editing capability.

@@ -13,6 +13,7 @@ from .apply_policy import (
     flags_from_env,
     validate_apply_params,
 )
+from .cli_params import add_passthrough_flags, merge_cli_params
 from .client import COMMANDS, Client
 from .transport import _invalid_constant
 from .errors import ClientError
@@ -27,6 +28,7 @@ def _operation_parsers(commands):
         inputs = command.add_mutually_exclusive_group()
         inputs.add_argument("--params", default=None, help="JSON object of runtime parameters")
         inputs.add_argument("--params-file", type=Path, help="Read a UTF-8 JSON parameter object from a file")
+    add_passthrough_flags(commands)
     commands.choices["validate"].add_argument(
         "--strict", action="store_true", help="Compatibility flag; validation failures already exit 1"
     )
@@ -179,7 +181,7 @@ def _dispatch(args):
         )
     if args.command == "status":
         return runtime_status(args.runtime_python, args.runtime_executable, timeout=args.timeout)
-    params = _params(args)
+    params = _runtime_params(args)
     if args.command == "apply":
         env_allow_in_place, env_allow_plan = flags_from_env()
         validate_apply_params(
@@ -193,6 +195,15 @@ def _dispatch(args):
         timeout=args.timeout,
     )
     return client.call("ooxml_" + args.command, params)
+
+
+def _runtime_params(args):
+    return merge_cli_params(
+        args.command,
+        _params(args),
+        args,
+        apply_defaults=args.command == "apply",
+    )
 
 
 def _apply_delivery_failed(args, params, result) -> bool:
@@ -226,7 +237,7 @@ def main(argv=None):
             os.environ["OOXML_MCP_PROFILE"] = args.profile
             os.execv(command[0], command)
         result = _dispatch(args)
-        params = _params(args) if args.command == "apply" else None
+        params = _runtime_params(args) if args.command == "apply" else None
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         if (
             args.command == "validate"
