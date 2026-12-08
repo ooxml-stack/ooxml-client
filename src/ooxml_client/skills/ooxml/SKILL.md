@@ -48,8 +48,14 @@ for each source. Reuse returned target paths; do not mix snapshots.
    `{"updates": [{"shape": "slides[N].shapes[M]", "text": "..."}]}`. Every
    update must map an explicit non-table text-frame shape on that same slide.
    Use `table.set_cells` for tables.
+   For DOCX multi-paragraph rich text (mixed bold/italic/color/hyperlink runs
+   and paragraph styles), prefer one `text.set_paragraphs` operation on `body`,
+   `cell`, or `paragraph` targets instead of rewriting runs one by one.
 4. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
-   before delivering, and report findings before a result.
+   before delivering, and report findings before a result. Use `level="semantic"`
+   when checking layout geometry (`layout_geometry_facts`: PPTX out-of-bounds
+   shapes and overlapping text boxes; DOCX out-of-bounds tables and inline
+   images).
 5. Render as needed: use `ooxml_render` for selected pages/slides when visual
    confirmation matters. Render only current output, and describe the selected
    scope accurately.
