@@ -9,6 +9,10 @@ runtime starts. A valid explicit flag overrides an absent or equal JSON value.
 
 - `ooxml view ... --offset-block N --limit-blocks N` paginate DOCX text blocks.
 - `ooxml view ... --offset-row N --limit-rows N` paginate XLSX text rows.
+- `ooxml man --topics op1,op2 --format docx` fetches multiple operation manuals
+  in one call. `--topic` is repeatable and also accepts comma-separated values.
+  A conflicting `topic` or `topics` value in `--params` exits 2 before the
+  runtime starts.
 - `ooxml man ... --include-escape-hatches` includes escape-hatch operations.
 - Negative offsets and non-positive limits are invalid arguments and exit 2.
 - `mode="summary"` on `target="slides[N]"` is the compact PPTX spatial skeleton.
