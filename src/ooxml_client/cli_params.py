@@ -8,7 +8,7 @@ from typing import Any, Mapping
 PASSTHROUGH_FLAGS = {
     "view": ("offset_block", "limit_blocks", "offset_row", "limit_rows"),
     "apply": ("recalculate",),
-    "man": ("include_escape_hatches",),
+    "man": ("format", "include_escape_hatches"),
 }
 
 
@@ -54,11 +54,39 @@ def add_passthrough_flags(commands: Any) -> None:
         help="XLSX recalculation after apply (default: affected)",
     )
     commands.choices["man"].add_argument(
+        "--topic",
+        dest="topic_topics",
+        action="append",
+        default=None,
+        help="Operation manual topic; repeat or use comma-separated values",
+    )
+    commands.choices["man"].add_argument(
+        "--topics",
+        dest="batch_topics",
+        action="append",
+        default=None,
+        help="Comma-separated operation manual topics fetched in one call",
+    )
+    commands.choices["man"].add_argument(
+        "--format",
+        default=None,
+        help="Filter operation topics by format (for example docx, pptx, xlsx)",
+    )
+    commands.choices["man"].add_argument(
         "--include-escape-hatches",
         action="store_true",
         default=None,
         help="Include escape-hatch operations in the manual catalogue",
     )
+
+
+def _man_topics(args: Any) -> list[str] | None:
+    raw = list(_flag_value(args, "topic_topics", None) or ())
+    raw.extend(_flag_value(args, "batch_topics", None) or ())
+    topics = [part.strip() for value in raw for part in value.split(",") if part.strip()]
+    if raw and not topics:
+        raise CliParamError("--topic/--topics requires at least one non-empty topic.")
+    return topics or None
 
 
 def merge_cli_params(
@@ -74,6 +102,14 @@ def merge_cli_params(
     keeps one source of truth and prevents silently ambiguous invocations.
     """
     result = dict(params)
+    if command == "man":
+        topics = _man_topics(args)
+        if topics is not None:
+            if "topic" in result:
+                raise CliParamError("--topic/--topics conflicts with the existing 'topic' parameter.")
+            if "topics" in result and result["topics"] != topics:
+                raise CliParamError("--topic/--topics conflicts with the existing 'topics' parameter.")
+            result["topics"] = topics
     for name in PASSTHROUGH_FLAGS.get(command, ()):
         value = _flag_value(args, name)
         if value is None:

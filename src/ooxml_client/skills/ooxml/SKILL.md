@@ -29,7 +29,10 @@ for each source. Reuse returned target paths; do not mix snapshots.
    for target paths. Reuse the returned paths; `view.target` may be an array and
    `mode` is `detail/summary/text/xml`.
 2. Catalogue only if needed: use MCP `ooxml_man` or CLI
-   `ooxml man --params '{"topic": "operations", "output": "summary"}'`. Add
+   `ooxml man --params '{"topic": "operations", "output": "summary"}'`. When
+   several operation schemas are needed, fetch them together with one
+   `ooxml_man(topics=[...], format=...)` call (CLI:
+   `ooxml man --topics op1,op2 --format docx`). Add
    `include_escape_hatches=true` / `--include-escape-hatches` only when the normal
    catalogue cannot express the task.
 3. Write with one call: prefer one `apply(plan=[...], output_path=...)` atomic
@@ -56,9 +59,19 @@ for each source. Reuse returned target paths; do not mix snapshots.
    when checking layout geometry (`layout_geometry_facts`: PPTX out-of-bounds
    shapes and overlapping text boxes; DOCX out-of-bounds tables and inline
    images).
-5. Render as needed: use `ooxml_render` for selected pages/slides when visual
+5. Verify edits once: 编辑已有文件后，用 **1 次 `ooxml_diff(before, after)`**
+   确认非目标部件保全与零未解释漂移；**禁止**循环调用 `ooxml_view` 逐表/逐页/
+   逐 XML 扫描未修改的内容。
+6. Render as needed: use `ooxml_render` for selected pages/slides when visual
    confirmation matters. Render only current output, and describe the selected
    scope accurately.
+
+## Hard rules from paired benchmark
+
+- 需要查询多个操作参数时，优先用 1 次 `ooxml_man(topics=[...], format=...)`
+  批量拉取，不要逐个串行调用 `ooxml_man`。
+- 编辑已有文件后，用 **1 次 `ooxml_diff(before, after)`** 确认非目标部件保全与
+  零未解释漂移；**禁止**循环调用 `ooxml_view` 逐表/逐页/逐 XML 扫描未修改的内容。
 
 ## Reading by format
 

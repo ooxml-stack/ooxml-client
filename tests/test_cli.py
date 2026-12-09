@@ -347,6 +347,57 @@ class CapabilityPassthroughTests(unittest.TestCase):
             "ooxml_man", {"topic": "operations", "include_escape_hatches": True}
         )
 
+    def test_man_topics_flag_maps_batch_and_format(self):
+        code, factory, _, _ = self._run(
+            ["man", "--topics", "text.set_container, table.set_cells", "--format", "docx"]
+        )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_man",
+            {"topics": ["text.set_container", "table.set_cells"], "format": "docx"},
+        )
+
+    def test_man_topic_flag_is_repeatable_and_comma_split(self):
+        code, factory, _, _ = self._run(
+            ["man", "--topic", "text.set_container", "--topic", "table.set_cells,picture.add"]
+        )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_man", {"topics": ["text.set_container", "table.set_cells", "picture.add"]}
+        )
+
+    def test_man_topics_rejects_conflicting_json_topic(self):
+        code, factory, _, stderr = self._run(
+            ["man", "--params", '{"topic": "operations"}', "--topics", "text.set_container"]
+        )
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("'topic'", stderr)
+        self.assertEqual(json.loads(stderr)["error"]["kind"], "client_input")
+
+    def test_man_topics_rejects_conflicting_json_topics(self):
+        code, factory, _, stderr = self._run(
+            ["man", "--params", '{"topics": ["text.set_container"]}', "--topics", "table.set_cells"]
+        )
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("'topics'", stderr)
+
+    def test_man_topics_accepts_equal_json_topics(self):
+        code, factory, _, _ = self._run(
+            ["man", "--params", '{"topics": ["text.set_container"]}', "--topics", "text.set_container"]
+        )
+        self.assertEqual(code, 0)
+        factory.return_value.call.assert_called_once_with(
+            "ooxml_man", {"topics": ["text.set_container"]}
+        )
+
+    def test_man_empty_topics_fails_before_launch(self):
+        code, factory, _, stderr = self._run(["man", "--topics", " , "])
+        self.assertEqual(code, 2)
+        factory.assert_not_called()
+        self.assertIn("non-empty topic", stderr)
+
     def test_invalid_recalculate_exits_two_before_launch(self):
         code, factory, _, stderr = self._run(["apply", "--recalculate", "sometimes"])
         self.assertEqual(code, 2)
