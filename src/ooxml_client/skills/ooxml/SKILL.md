@@ -58,7 +58,12 @@ for each source. Reuse returned target paths; do not mix snapshots.
    Use `table.set_cells` for tables.
    For DOCX multi-paragraph rich text (mixed bold/italic/color/hyperlink runs
    and paragraph styles), prefer one `text.set_paragraphs` operation on `body`,
-   `cell`, or `paragraph` targets instead of rewriting runs one by one.
+   `cell`, or `paragraph` targets instead of rewriting runs one by one. For
+   CJK or complex-script text, set explicit `east_asia_font` and `cs_font` on
+   each run; `font_name` controls ascii/hAnsi only. Set reusable multi-script
+   defaults with `theme.set_fonts` on a DOCX `document` or `body` target using
+   `major_latin`, `minor_latin`, `major_east_asian`, `minor_east_asian`,
+   `major_cs`, and `minor_cs` as needed.
 4. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
    before delivering, and report findings before a result. `level="semantic"`
    returns `status="passed"` (`passed=true`) when zero `ERROR` findings exist
@@ -88,7 +93,8 @@ the standalone `mcp_workspace_server` tools) instead of writing custom directory
 traversal or mail-merge scripts:
 
 - `ooxml workspace index <dir>` — incrementally index Office files with an
-  out-of-tree SHA-256 cache.
+  out-of-tree SHA-256 cache. Add `--fast` only when matching size/mtime cache
+  entries are acceptable; those hits report `hash_verified: false`.
 - `ooxml workspace search <dir> --query ... | --kind ... | --defined-name ...` —
   search across files and return addressable `(rel_path, snapshot_id, target)`
   coordinates for direct `ooxml_view` / `ooxml_apply` follow-up.
@@ -100,6 +106,9 @@ traversal or mail-merge scripts:
 - `ooxml batch fill <template> --data <xlsx|json> --output-dir <dir> --output-pattern <pat>` —
   derive N documents from one template and dataset with residual placeholder and
   layout checks.
+- `ooxml mcp-workspace` — run the resolved engine's five-tool `ooxml-workspace`
+  MCP server over stdio. `ooxml register codex --workspace` (or
+  `ooxml register claude --workspace`) adds it beside the core `ooxml` server.
 
 ## Reading by format
 
