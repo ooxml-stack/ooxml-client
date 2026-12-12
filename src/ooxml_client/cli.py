@@ -6,13 +6,14 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, distribute
+from . import __version__
 from .apply_policy import (
     ApplyPolicyError,
     check_delivery_receipt,
     flags_from_env,
     validate_apply_params,
 )
+from .cli_distribution import add_distribution_parsers, dispatch_distribution
 from .cli_params import add_passthrough_flags, merge_cli_params
 from .cli_workspace import (
     WORKSPACE_COMMANDS,
@@ -23,7 +24,7 @@ from .client import COMMANDS, Client
 from .transport import _invalid_constant
 from .errors import ClientError
 from .probe import run_probe
-from .runtime import runtime_command
+from .runtime import runtime_command, workspace_command
 from .status import status as runtime_status
 
 
@@ -70,53 +71,20 @@ def _operation_parsers(commands):
     )
 
 
-def _distribution_parsers(commands):
-    mcp = commands.add_parser("mcp", help="Run the installed Engine's MCP server over stdio")
-    mcp.add_argument("--profile", choices=["core", "workflow"], default="core")
-    probe = commands.add_parser("probe", help="Probe an MCP profile through the packaged runtime")
-    probe.add_argument("--profile", choices=["core", "workflow", "pdf"], required=True)
-    probe.add_argument("--sample", type=Path, help="Workflow probe source document")
-    register = commands.add_parser("register", help="Register the MCP server with an agent application")
-    register.add_argument("agent", choices=["claude", "codex"])
-    register.add_argument("--scope", choices=["local", "project"], default="local", help="claude only")
-    register.add_argument("--force", action="store_true", help="Replace an existing ooxml registration")
-    register.add_argument("--dry-run", action="store_true", help="Print the write without performing it")
-    skill = commands.add_parser(
-        "install-skill",
-        help="Install the bundled OOXML skill tree beside a target SKILL.md file",
-    )
-    skill.add_argument(
-        "--target",
-        type=Path,
-        default=None,
-        help="Target SKILL.md file; manifest, references, and examples are installed beside it",
-    )
-    skill.add_argument(
-        "--force",
-        action="store_true",
-        help="Replace existing regular files in the complete managed skill tree",
-    )
-    act = commands.add_parser("activate", help="Install a delivery license file")
-    act.add_argument("--license", type=Path, required=True, help="Path to the license file")
-    commands.add_parser("status", help="Report activation and real runtime serving status")
-
-
 def _parser():
     parser = argparse.ArgumentParser(
         description="Office operations using a separately installed local Engine.",
         allow_abbrev=False,
     )
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument(
-        "--runtime-python", help="Absolute Python executable path inside the licensed runtime"
-    )
-    parser.add_argument("--runtime-executable", help="Absolute path to the native ooxml-engine executable")
+    parser.add_argument("--runtime-python", help="Absolute Python runtime path")
+    parser.add_argument("--runtime-executable", help="Absolute native engine path")
     parser.add_argument(
         "--timeout", type=float, default=120, help="Per-operation timeout in seconds (default: 120)"
     )
     commands = parser.add_subparsers(dest="command", required=True)
     _operation_parsers(commands)
-    _distribution_parsers(commands)
+    add_distribution_parsers(commands)
     add_workspace_cli_parsers(commands)
     return parser
 
@@ -165,19 +133,9 @@ def _apply_failure_reason(result):
 
 
 def _dispatch(args):
-    if args.command == "register":
-        return distribute.register(
-            args.agent,
-            scope=args.scope,
-            force=args.force,
-            dry_run=args.dry_run,
-            runtime_python=args.runtime_python or os.environ.get("OOXML_RUNTIME_PYTHON"),
-            runtime_executable=args.runtime_executable or os.environ.get("OOXML_RUNTIME_EXECUTABLE"),
-        )
-    if args.command == "install-skill":
-        return distribute.install_skill(args.target, force=args.force)
-    if args.command == "activate":
-        return distribute.activate(args.license)
+    distributed = dispatch_distribution(args)
+    if distributed is not None:
+        return distributed
     if args.command == "probe":
         return run_probe(
             args.profile,
@@ -252,6 +210,10 @@ def main(argv=None):
         if args.command == "mcp":
             command = runtime_command(args.runtime_python, args.runtime_executable)
             os.environ["OOXML_MCP_PROFILE"] = args.profile
+            os.execv(command[0], command)
+        if args.command == "mcp-workspace":
+            command = workspace_command(args.runtime_python, args.runtime_executable)
+            os.environ.pop("OOXML_MCP_PROFILE", None)
             os.execv(command[0], command)
         result = _dispatch(args)
         params = _runtime_params(args) if args.command == "apply" else None

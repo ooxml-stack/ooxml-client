@@ -7,13 +7,21 @@ remote MCP). Both profiles run on the customer Mac and share one license state.
 
 - default (core): the analysis/constrained-apply tool set registered as `ooxml`.
 - workflow: the session workflow tool set registered as `ooxml-workflow`.
+- workspace: the five multi-file tools registered as `ooxml-workspace`.
 
 ## Agent registration
 
 - Claude Code: `ooxml register claude --scope local` (or `--scope project`).
 - Codex: `ooxml register codex`.
-- Re-run with `--force` to replace an existing registration; back up the previous
-  configuration first (the launcher does this).
+- Workspace tools: add `--workspace` to either command. This writes only the
+  separate `ooxml-workspace` entry and never replaces the core `ooxml` entry.
+- Re-run with `--force` to replace the selected server entry; back up the
+  previous configuration first (the launcher does this).
+
+`ooxml mcp-workspace` starts that same five-tool server over stdio. Probe it
+with `ooxml probe --profile workspace`; the handshake requires exactly
+`ooxml_workspace_index`, `ooxml_workspace_search`, `ooxml_workspace_audit`,
+`ooxml_workspace_sync`, and `ooxml_workspace_batch`, plus runtime/build identity.
 
 ## Discovery
 
