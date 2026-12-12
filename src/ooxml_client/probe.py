@@ -4,20 +4,37 @@ from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from .runtime import runtime_command
+from .runtime import runtime_command, workspace_command
+
+WORKSPACE_TOOLS = (
+    "ooxml_workspace_index",
+    "ooxml_workspace_search",
+    "ooxml_workspace_audit",
+    "ooxml_workspace_sync",
+    "ooxml_workspace_batch",
+)
+
+
+def _server_env(profile):
+    """Return an engine environment isolated from the client's Python import path."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("PYTHON") and key != "OOXML_MCP_PROFILE"
+    }
+    env["PYTHONUTF8"] = "1"
+    if profile != "workspace":
+        env["OOXML_MCP_PROFILE"] = profile
+    return env
 
 
 async def _session_probe(command, profile, sample):
-    env = {
-        **os.environ,
-        "OOXML_MCP_PROFILE": profile,
-        "PYTHONUTF8": "1",
-    }
-    server = StdioServerParameters(command=command[0], args=command[1:], env=env)
+    server = StdioServerParameters(command=command[0], args=command[1:], env=_server_env(profile))
     with open(os.devnull, "w", encoding="utf-8") as errors:
         async with stdio_client(server, errlog=errors) as streams:
             return await _handshake(streams, profile, sample)
@@ -33,9 +50,16 @@ async def _handshake(streams, profile, sample):
     return _probe_result(profile, server, listed, call)
 
 
+async def _workspace_call(session):
+    with tempfile.TemporaryDirectory(prefix="ooxml-workspace-probe-") as folder:
+        return await session.call_tool("ooxml_workspace_index", {"root": folder})
+
+
 async def _probe_call(session, profile, sample):
     if profile == "core":
         return await session.call_tool("ooxml_man", {"topic": "protocol-manifest"})
+    if profile == "workspace":
+        return await _workspace_call(session)
     return await session.call_tool(
         "ooxml_text_replace_plan",
         {"path": sample, "find": "DRAFT", "replace": "DRAFT"},
@@ -87,12 +111,21 @@ def _identity_failures(payload):
     return failures
 
 
+def _workspace_failures(listed, payload):
+    names = [tool.name for tool in listed.tools]
+    failures = []
+    if tuple(names) != WORKSPACE_TOOLS:
+        failures.append("workspace_tool_names_mismatch")
+    failures.extend(_identity_failures(payload))
+    return failures
+
+
 def _probe_failures(profile, server, listed, call, payload):
     """Return every failed handshake check with stable machine-readable names."""
     failures = []
     if not isinstance(server.get("version"), str) or not server["version"]:
         failures.append("server_version_missing")
-    expected_count = {"core": 8, "workflow": 10}[profile]
+    expected_count = {"core": 8, "workflow": 10, "workspace": 5}[profile]
     if len(listed.tools) != expected_count:
         failures.append("tool_count_mismatch")
     if call.isError:
@@ -101,6 +134,8 @@ def _probe_failures(profile, server, listed, call, payload):
         _, manifest_failures = _manifest_evidence(payload)
         failures.extend(manifest_failures)
         failures.extend(_identity_failures(payload))
+    elif profile == "workspace":
+        failures.extend(_workspace_failures(listed, payload))
     elif not call.structuredContent:
         failures.append("structured_content_missing")
     return failures
@@ -137,11 +172,15 @@ async def probe(
 ) -> dict:
     if profile == "pdf":
         return pdf_readability_contract()
-    if profile not in {"core", "workflow"}:
-        raise ValueError("profile must be core, workflow, or pdf")
+    if profile not in {"core", "workflow", "workspace"}:
+        raise ValueError("profile must be core, workflow, workspace, or pdf")
     if profile == "workflow" and not sample:
         raise ValueError("workflow probe requires --sample")
-    command = runtime_command(runtime_python, runtime_executable)
+    command = (
+        workspace_command(runtime_python, runtime_executable)
+        if profile == "workspace"
+        else runtime_command(runtime_python, runtime_executable)
+    )
     return await _session_probe(command, profile, sample)
 
 

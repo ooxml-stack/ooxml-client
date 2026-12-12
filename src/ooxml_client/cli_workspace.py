@@ -5,7 +5,7 @@ import json
 import subprocess
 
 from .errors import ClientError
-from .runtime import runtime_command
+from .runtime import CLI_MODULE, runtime_command
 
 WORKSPACE_COMMANDS = ("workspace", "sync", "batch")
 
@@ -19,6 +19,7 @@ def add_workspace_cli_parsers(commands):
     ):
         parser = commands.add_parser(name, help=help_text, add_help=False)
         parser.add_argument("forward_args", nargs=argparse.REMAINDER)
+    commands.add_parser("mcp-workspace", help="Run the installed Engine's workspace MCP server over stdio")
 
 
 def runtime_cli_prefix(runtime_python=None, runtime_executable=None):
@@ -27,7 +28,7 @@ def runtime_cli_prefix(runtime_python=None, runtime_executable=None):
     if len(cmd) >= 3 and cmd[-3:] == ["serve", "--transport", "stdio"]:
         return cmd[:-3]
     if len(cmd) >= 2 and cmd[-2] == "-m":
-        return [*cmd[:-1], "ooxml_operation_engine.cli"]
+        return [*cmd[:-1], CLI_MODULE]
     return cmd
 
 

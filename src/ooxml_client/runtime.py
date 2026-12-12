@@ -7,7 +7,9 @@ from pathlib import Path
 from .errors import ClientError
 
 MODULE = "ooxml_operation_engine.mcp_server"
+CLI_MODULE = "ooxml_operation_engine.cli"
 NATIVE_COMMAND = ("serve", "--transport", "stdio")
+WORKSPACE_COMMAND = ("serve-workspace", "--transport", "stdio")
 NATIVE_NAME = "ooxml-engine"
 
 
@@ -77,6 +79,24 @@ def _adjacent_native(argv0=None, home=None):
     return None
 
 
+def _selected_runtime(runtime_python=None, runtime_executable=None, *, argv0=None, home=None):
+    """Return the selected native path or legacy Python path."""
+    native = _configured_native(runtime_executable)
+    if native is not None:
+        return "native", native
+    python = _configured_python(runtime_python)
+    if python is not None:
+        return "python", python
+    adjacent = _adjacent_native(argv0, home)
+    if adjacent is not None:
+        return "native", adjacent
+    raise ClientError(
+        "runtime_not_configured",
+        "Set OOXML_RUNTIME_EXECUTABLE to the native OOXML engine executable, "
+        "or set OOXML_RUNTIME_PYTHON for the legacy Python runtime.",
+    )
+
+
 def runtime_command(
     runtime_python=None,
     runtime_executable=None,
@@ -84,22 +104,20 @@ def runtime_command(
     argv0=None,
     home=None,
 ):
-    """Return the command that starts the selected runtime's MCP server.
+    """Return the command that starts the selected runtime's MCP server."""
+    kind, path = _selected_runtime(runtime_python, runtime_executable, argv0=argv0, home=home)
+    return [str(path), *NATIVE_COMMAND] if kind == "native" else [str(path), "-I", "-B", "-m", MODULE]
 
-    Native configuration wins over Python configuration. Discovery is used
-    only when neither native nor Python configuration is present.
-    """
-    native = _configured_native(runtime_executable)
-    if native is not None:
-        return [str(native), *NATIVE_COMMAND]
-    python = _configured_python(runtime_python)
-    if python is not None:
-        return [str(python), "-I", "-B", "-m", MODULE]
-    adjacent = _adjacent_native(argv0, home)
-    if adjacent is not None:
-        return [str(adjacent), *NATIVE_COMMAND]
-    raise ClientError(
-        "runtime_not_configured",
-        "Set OOXML_RUNTIME_EXECUTABLE to the native OOXML engine executable, "
-        "or set OOXML_RUNTIME_PYTHON for the legacy Python runtime.",
-    )
+
+def workspace_command(
+    runtime_python=None,
+    runtime_executable=None,
+    *,
+    argv0=None,
+    home=None,
+):
+    """Return the command that starts the selected runtime's workspace MCP server."""
+    kind, path = _selected_runtime(runtime_python, runtime_executable, argv0=argv0, home=home)
+    if kind == "native":
+        return [str(path), *WORKSPACE_COMMAND]
+    return [str(path), "-I", "-B", "-m", CLI_MODULE, *WORKSPACE_COMMAND]

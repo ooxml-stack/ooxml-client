@@ -88,7 +88,8 @@ the standalone `mcp_workspace_server` tools) instead of writing custom directory
 traversal or mail-merge scripts:
 
 - `ooxml workspace index <dir>` — incrementally index Office files with an
-  out-of-tree SHA-256 cache.
+  out-of-tree SHA-256 cache. Add `--fast` only when matching size/mtime cache
+  entries are acceptable; those hits report `hash_verified: false`.
 - `ooxml workspace search <dir> --query ... | --kind ... | --defined-name ...` —
   search across files and return addressable `(rel_path, snapshot_id, target)`
   coordinates for direct `ooxml_view` / `ooxml_apply` follow-up.
@@ -100,6 +101,9 @@ traversal or mail-merge scripts:
 - `ooxml batch fill <template> --data <xlsx|json> --output-dir <dir> --output-pattern <pat>` —
   derive N documents from one template and dataset with residual placeholder and
   layout checks.
+- `ooxml mcp-workspace` — run the resolved engine's five-tool `ooxml-workspace`
+  MCP server over stdio. `ooxml register codex --workspace` (or
+  `ooxml register claude --workspace`) adds it beside the core `ooxml` server.
 
 ## Reading by format
 
