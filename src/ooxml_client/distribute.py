@@ -101,11 +101,11 @@ def _claude_listed(claude):
 
 def register_claude(scope="local", force=False, dry_run=False, runtime_python=None, runtime_executable=None):
     claude = _claude_binary()
-    command = _claude_add_command(claude, scope, runtime_python, runtime_executable)
     if not force and _claude_listed(claude):
         raise _exists_error(
             "server_exists", "An 'ooxml' MCP server already exists; use --force to replace it."
         )
+    command = _claude_add_command(claude, scope, runtime_python, runtime_executable)
     if dry_run:
         return {
             "agent": "claude",
