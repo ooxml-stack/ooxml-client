@@ -235,9 +235,18 @@ def _apply_delivery_failed(args, params, result) -> bool:
     return False
 
 
+def _configure_stdio():
+    """Keep JSON receipts UTF-8 even when the caller provides an ASCII locale."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None):
     """Run the command-line entry point and return its exit status."""
 
+    _configure_stdio()
     args = _parser().parse_args(argv)
     try:
         if args.command == "mcp":
