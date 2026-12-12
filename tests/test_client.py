@@ -28,8 +28,13 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(result["method"], "ooxml_view")
 
     def test_runtime_error_details_remain_intact(self):
-        error = {"kind": "error", "error_kind": "stale_snapshot", "message": "Stale target",
-                 "recovery": "rerun_discovery", "details": {"retry": False}}
+        error = {
+            "kind": "error",
+            "error_kind": "stale_snapshot",
+            "message": "Stale target",
+            "recovery": "rerun_discovery",
+            "details": {"retry": False},
+        }
         with self.assertRaises(OperationError) as ctx:
             client().apply(path="file.docx", _error=error)
         self.assertEqual(ctx.exception.error, error)
@@ -127,6 +132,7 @@ class ClientTests(unittest.TestCase):
         async def run():
             with self.assertRaisesRegex(RuntimeError, "acall"):
                 client().view(path="test.docx")
+
         asyncio.run(run())
 
 

@@ -130,6 +130,7 @@ class RegisterTests(unittest.TestCase):
             "runtime_command",
             return_value=["/abs/ooxml-engine", "serve", "--transport", "stdio"],
         )
+
     def test_claude_dry_run_prints_command_without_executing(self):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
