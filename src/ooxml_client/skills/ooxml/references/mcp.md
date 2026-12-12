@@ -17,9 +17,18 @@ remote MCP). Both profiles run on the customer Mac and share one license state.
 
 ## Discovery
 
-1. Initialize, then discover the available tools with `tools/list`.
-2. Call the exact tool names returned by `tools/list` and use the exact schemas
+1. Start the installed native engine. The client uses an explicit
+   `--runtime-executable` or `OOXML_RUNTIME_EXECUTABLE` first, then an explicit
+   `--runtime-python` or `OOXML_RUNTIME_PYTHON`. With neither configured, it
+   discovers `ooxml-engine` beside the resolved and raw launcher path, then at
+   `~/.local/ooxml/bin/ooxml-engine`.
+2. Initialize, then discover the available tools with `tools/list`.
+3. Call the exact tool names returned by `tools/list` and use the exact schemas
    returned for those tools. Do not check for a local contract filename.
+4. For core, require the eight-tool list and call
+   `ooxml_man(topic="protocol-manifest")`. Verify its runtime version and build
+   identity with `ooxml probe --profile core`; its `status="passed"` field is
+   the release acceptance result.
 
 ## Guarantees
 

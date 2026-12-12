@@ -17,8 +17,13 @@ description: Work with Office documents (pptx, docx, xlsx) through the local OOX
 ## Setup check
 
 - `ooxml --version` — the CLI answers with its version.
-- `ooxml status` — answers with the runtime artifact and the activation state.
-- If either fails, follow README.md (Install with your agent) from the product page.
+- `ooxml status` — proves the installed native engine beside `ooxml` is serving
+  and reports the client version, engine executable, runtime version, measured
+  build identity, artifact, and activation state.
+- `ooxml probe --profile core` — initializes stdio MCP, lists exactly eight core
+  tools, and reads `ooxml_man(topic="protocol-manifest")`. A nonzero result is
+  failed, not a degraded success.
+- If any check fails, follow README.md (Install with your agent) from the product page.
 
 ## Single-file loop
 

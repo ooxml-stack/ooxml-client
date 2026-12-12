@@ -36,7 +36,11 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(ctx.exception.as_dict()["runtime_error"], error)
 
     def test_missing_runtime_never_imports_private_packages(self):
-        with patch.dict(os.environ, {}, clear=True), self.assertRaises(ClientError) as ctx:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("ooxml_client.runtime._discovery_candidates", return_value=[]),
+            self.assertRaises(ClientError) as ctx,
+        ):
             Client().man()
         self.assertEqual(ctx.exception.kind, "runtime_not_configured")
         self.assertNotIn("ooxml_operation_engine", sys.modules)

@@ -20,7 +20,11 @@ runtime starts. A valid explicit flag overrides an absent or equal JSON value.
 ## Setup and diagnostics
 
 - `ooxml --version` — CLI version.
-- `ooxml status` — runtime artifact plus activation state (active / license_missing).
+- `ooxml status` — runtime artifact plus activation state (active / license_missing);
+  when active, it also reports client version, engine executable, runtime version,
+  and measured build identity.
+- `ooxml probe --profile core` — real stdio MCP initialize, eight-tool list, and
+  protocol-manifest call; exit 1 unless the handshake passes.
 - `ooxml activate --license /abs/delivery-license.json` — install a delivery license.
 
 ## Operations
