@@ -247,6 +247,9 @@ def main(argv=None):
         result = _dispatch(args)
         params = _runtime_params(args) if args.command == "apply" else None
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+        if args.command == "probe" and result.get("status") == "failed":
+            print("MCP probe failed: " + ", ".join(result.get("failures") or []), file=sys.stderr)
+            return 1
         if (
             args.command == "validate"
             and not args.allow_invalid

@@ -28,15 +28,24 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(result["method"], "ooxml_view")
 
     def test_runtime_error_details_remain_intact(self):
-        error = {"kind": "error", "error_kind": "stale_snapshot", "message": "Stale target",
-                 "recovery": "rerun_discovery", "details": {"retry": False}}
+        error = {
+            "kind": "error",
+            "error_kind": "stale_snapshot",
+            "message": "Stale target",
+            "recovery": "rerun_discovery",
+            "details": {"retry": False},
+        }
         with self.assertRaises(OperationError) as ctx:
             client().apply(path="file.docx", _error=error)
         self.assertEqual(ctx.exception.error, error)
         self.assertEqual(ctx.exception.as_dict()["runtime_error"], error)
 
     def test_missing_runtime_never_imports_private_packages(self):
-        with patch.dict(os.environ, {}, clear=True), self.assertRaises(ClientError) as ctx:
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("ooxml_client.runtime._discovery_candidates", return_value=[]),
+            self.assertRaises(ClientError) as ctx,
+        ):
             Client().man()
         self.assertEqual(ctx.exception.kind, "runtime_not_configured")
         self.assertNotIn("ooxml_operation_engine", sys.modules)
@@ -123,6 +132,7 @@ class ClientTests(unittest.TestCase):
         async def run():
             with self.assertRaisesRegex(RuntimeError, "acall"):
                 client().view(path="test.docx")
+
         asyncio.run(run())
 
 

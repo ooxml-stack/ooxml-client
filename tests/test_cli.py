@@ -22,6 +22,7 @@ class CliTests(unittest.TestCase):
         output, errors = io.StringIO(), io.StringIO()
         with (
             patch.dict(os.environ, {}, clear=True),
+            patch("ooxml_client.runtime._discovery_candidates", return_value=[]),
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(errors),
         ):
@@ -169,19 +170,69 @@ class CliTests(unittest.TestCase):
             command = runtime_command(runtime_executable=path)
             self.assertEqual(command, [str(path), "serve", "--transport", "stdio"])
 
-    def test_unconfigured_runtime_is_not_auto_discovered_beside_python(self):
+    def test_unconfigured_runtime_discovers_engine_beside_launcher(self):
+        with tempfile.TemporaryDirectory() as folder:
+            launcher = Path(folder) / "bin" / "ooxml"
+            launcher.parent.mkdir()
+            launcher.write_text("launcher", encoding="utf-8")
+            sibling = launcher.parent / "ooxml-engine"
+            sibling.symlink_to(sys.executable)
+            with patch.dict(os.environ, {}, clear=True):
+                command = runtime_command(argv0=str(launcher), home=folder)
+        self.assertEqual(command, [str(sibling.resolve()), "serve", "--transport", "stdio"])
+
+    def test_unconfigured_runtime_without_candidates_fails_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             executable = Path(folder) / "python"
-            executable.symlink_to(sys.executable)
-            sibling = Path(folder) / "ooxml-engine"
-            sibling.symlink_to(sys.executable)
+            executable.write_text("launcher", encoding="utf-8")
             with (
-                patch("sys.executable", str(executable)),
                 patch.dict(os.environ, {}, clear=True),
                 self.assertRaises(ClientError) as ctx,
             ):
-                runtime_command()
+                runtime_command(argv0=str(executable), home=folder)
         self.assertEqual(ctx.exception.kind, "runtime_not_configured")
+
+    def test_explicit_python_precedes_native_discovery(self):
+        with tempfile.TemporaryDirectory() as folder:
+            launcher = Path(folder) / "ooxml"
+            launcher.write_text("launcher", encoding="utf-8")
+            engine = Path(folder) / "ooxml-engine"
+            engine.symlink_to(sys.executable)
+            python = Path(folder) / "python"
+            python.symlink_to(sys.executable)
+            with patch.dict(os.environ, {}, clear=True):
+                command = runtime_command(str(python), argv0=str(launcher), home=folder)
+        self.assertEqual(command[:4], [str(python), "-I", "-B", "-m"])
+
+    def test_explicit_native_precedes_python_and_environment(self):
+        with tempfile.TemporaryDirectory() as folder:
+            native = Path(folder) / "native"
+            env_native = Path(folder) / "env-native"
+            python = Path(folder) / "python"
+            for path in (native, env_native, python):
+                path.symlink_to(sys.executable)
+            with patch.dict(
+                os.environ,
+                {
+                    "OOXML_RUNTIME_PYTHON": str(python),
+                    "OOXML_RUNTIME_EXECUTABLE": str(env_native),
+                },
+                clear=True,
+            ):
+                command = runtime_command(str(python), str(native), argv0=str(python), home=folder)
+        self.assertEqual(command, [str(native), "serve", "--transport", "stdio"])
+
+    def test_home_engine_is_last_discovery_candidate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            launcher = Path(folder) / "bin" / "ooxml"
+            launcher.parent.mkdir()
+            launcher.write_text("launcher", encoding="utf-8")
+            home_engine = Path(folder) / ".local" / "ooxml" / "bin" / "ooxml-engine"
+            home_engine.parent.mkdir(parents=True)
+            home_engine.symlink_to(sys.executable)
+            with patch.dict(os.environ, {}, clear=True):
+                command = runtime_command(argv0=str(launcher), home=folder)
+        self.assertEqual(command[0], str(home_engine))
 
     def test_native_runtime_environment_is_supported(self):
         with tempfile.TemporaryDirectory() as folder:

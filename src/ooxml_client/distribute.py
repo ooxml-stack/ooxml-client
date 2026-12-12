@@ -5,12 +5,14 @@ only write agent configuration and copy the bundled skill; they never import
 the runtime or touch document content.
 """
 
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from .errors import ClientError
+from .runtime import runtime_command
 from .skill_install import install_skill as _install_skill
 
 CODEX_CONFIG = Path.home() / ".codex" / "config.toml"
@@ -29,13 +31,23 @@ def launcher():
 
 
 def _mcp_command(runtime_python=None, runtime_executable=None):
-    """The ooxml mcp invocation, carrying an explicit runtime when supplied."""
+    """Return the ooxml MCP invocation with a deterministic resolved runtime."""
     parts = launcher()
-    if runtime_executable:
-        parts.append(f"--runtime-executable={runtime_executable}")
-    if runtime_python:
-        parts.append(f"--runtime-python={runtime_python}")
-    return parts + MCP_ARGS
+    resolved = runtime_command(
+        runtime_python or os.environ.get("OOXML_RUNTIME_PYTHON"),
+        runtime_executable or os.environ.get("OOXML_RUNTIME_EXECUTABLE"),
+    )
+    flag = "--runtime-executable" if resolved[1:2] == ["serve"] else "--runtime-python"
+    return parts + [flag, resolved[0], *MCP_ARGS]
+
+
+def _registration_next(agent):
+    label = "Codex" if agent == "codex" else "Claude"
+    return [
+        f"Restart the {label} session to drop old stdio child processes.",
+        "Run: ooxml status && ooxml probe --profile core",
+        'Then call: ooxml_man(topic="protocol-manifest")',
+    ]
 
 
 def _exists_error(kind, message):
@@ -89,13 +101,18 @@ def _claude_listed(claude):
 
 def register_claude(scope="local", force=False, dry_run=False, runtime_python=None, runtime_executable=None):
     claude = _claude_binary()
-    command = _claude_add_command(claude, scope, runtime_python, runtime_executable)
     if not force and _claude_listed(claude):
         raise _exists_error(
             "server_exists", "An 'ooxml' MCP server already exists; use --force to replace it."
         )
+    command = _claude_add_command(claude, scope, runtime_python, runtime_executable)
     if dry_run:
-        return {"agent": "claude", "scope": scope, "command": command, "dry_run": True}
+        return {
+            "agent": "claude",
+            "scope": scope,
+            "planned_command": command,
+            "dry_run": True,
+        }
     try:
         subprocess.run(command, check=True, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -104,10 +121,7 @@ def register_claude(scope="local", force=False, dry_run=False, runtime_python=No
         "agent": "claude",
         "scope": scope,
         "command": command,
-        "next": [
-            "ooxml install-skill",
-            "Say: analyze /abs/path/document.pptx",
-        ],
+        "next": _registration_next("claude"),
     }
 
 
@@ -154,7 +168,8 @@ def _without_block(existing):
 
 
 def register_codex(force=False, dry_run=False, runtime_python=None, runtime_executable=None):
-    block = _codex_block(_mcp_command(runtime_python, runtime_executable))
+    command = _mcp_command(runtime_python, runtime_executable)
+    block = _codex_block(command)
     path = CODEX_CONFIG
     existing = path.read_text(encoding="utf-8") if path.exists() else ""
     if not force and f"[mcp_servers.{SERVER_NAME}]" in existing:
@@ -162,7 +177,13 @@ def register_codex(force=False, dry_run=False, runtime_python=None, runtime_exec
             "server_exists", f"'{SERVER_NAME}' is already configured in {path}; use --force to replace it."
         )
     if dry_run:
-        return {"agent": "codex", "config": str(path), "block": block, "dry_run": True}
+        return {
+            "agent": "codex",
+            "config": str(path),
+            "planned_command": command,
+            "block": block,
+            "dry_run": True,
+        }
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_without_block(existing) + block, encoding="utf-8")
@@ -171,7 +192,8 @@ def register_codex(force=False, dry_run=False, runtime_python=None, runtime_exec
     return {
         "agent": "codex",
         "config": str(path),
-        "next": ["ooxml install-skill", "Say: analyze /abs/path/document.pptx"],
+        "command": command,
+        "next": _registration_next("codex"),
     }
 
 

@@ -29,14 +29,27 @@ class _AsyncContext:
 
 class _ServerInfo:
     def model_dump(self, mode="json"):
-        return {"name": "fake"}
+        return {"name": "fake", "version": "0.1.63"}
 
 
 class _Session:
     def __init__(self, *_args):
+        names = ["ooxml_man"] + [f"tool_{index}" for index in range(7)]
+        payload = {
+            "kind": "runtime_manual",
+            "topic": "protocol-manifest",
+            "status": "active",
+            "manifest": {"kind": "runtime_protocol_manifest", "version": "1.2"},
+            "runtime_version": "0.1.63",
+            "build": {
+                "id": "sha256:" + "b" * 64,
+                "status": "measured",
+                "scope": "engine_package_files_at_import",
+            },
+        }
         self.initialized = SimpleNamespace(serverInfo=_ServerInfo())
-        self.listed = SimpleNamespace(tools=[SimpleNamespace(name="ooxml_man")])
-        self.call = SimpleNamespace(isError=False, structuredContent={"ok": True})
+        self.listed = SimpleNamespace(tools=[SimpleNamespace(name=name) for name in names])
+        self.call = SimpleNamespace(isError=False, structuredContent=payload)
 
     async def __aenter__(self):
         return self
@@ -64,15 +77,52 @@ class ProbeTests(unittest.TestCase):
         ):
             core = asyncio.run(probe("core"))
             workflow = asyncio.run(probe("workflow", sample="sample.pptx"))
-        self.assertEqual(core["tool_count"], 1)
-        self.assertTrue(core["call_structured"])
-        self.assertEqual(workflow["profile"], "workflow")
+        self.assertEqual(core["status"], "passed")
+        self.assertEqual(core["tool_count"], 8)
+        self.assertEqual(core["runtime_version"], "0.1.63")
+        self.assertTrue(core["build_id"].startswith("sha256:"))
+        self.assertEqual(core["protocol_manifest"]["version"], "1.2")
+        self.assertEqual(workflow["status"], "failed")
+        self.assertIn("tool_count_mismatch", workflow["failures"])
 
     def test_probe_rejects_invalid_and_missing_workflow_sample(self):
         with self.assertRaises(ValueError):
             asyncio.run(probe("unknown"))
         with self.assertRaises(ValueError):
             asyncio.run(probe("workflow"))
+
+    def test_core_probe_fails_for_wrong_tools_error_or_manifest(self):
+        variants = [
+            (
+                [SimpleNamespace(name="ooxml_man")],
+                SimpleNamespace(isError=False, structuredContent=_Session().call.structuredContent),
+                "tool_count_mismatch",
+            ),
+            (
+                _Session().listed.tools,
+                SimpleNamespace(isError=True, structuredContent=_Session().call.structuredContent),
+                "tool_call_error",
+            ),
+            (
+                _Session().listed.tools,
+                SimpleNamespace(isError=False, structuredContent={"topic": "protocol-manifest"}),
+                "manifest_payload_invalid",
+            ),
+        ]
+        for tools, call, expected in variants:
+            session = _Session()
+            session.listed = SimpleNamespace(tools=tools)
+            session.call = call
+            with (
+                self.subTest(expected=expected),
+                patch("ooxml_client.probe.runtime_command", return_value=["runtime"]),
+                patch("ooxml_client.probe.stdio_client", return_value=_AsyncContext(("read", "write"))),
+                patch("ooxml_client.probe.ClientSession", return_value=session),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                result = asyncio.run(probe("core"))
+            self.assertEqual(result["status"], "failed")
+            self.assertIn(expected, result["failures"])
 
     def test_run_probe_delegates_pdf_contract(self):
         self.assertEqual(run_probe("pdf")["profile"], "pdf")
@@ -86,8 +136,24 @@ class StatusErrorTests(unittest.TestCase):
         self.assertFalse(result["installed"])
         self.assertEqual(result["reason"], "license_unreadable")
 
+    def test_incomplete_manifest_is_reported_without_serving(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("ooxml_client.status.runtime_command", return_value=["/abs/ooxml-engine"]),
+            patch("ooxml_client.status.Client") as client,
+        ):
+            (Path(folder) / "license.json").write_text("{}", encoding="utf-8")
+            client.return_value.man.return_value = {"runtime_version": "0.1.63"}
+            result = status(license_dir=folder)
+        self.assertEqual(result["serving"], "inactive")
+        self.assertEqual(result["error"]["kind"], "invalid_response")
+
     def test_runtime_error_is_reported_without_serving(self):
-        with tempfile.TemporaryDirectory() as folder, patch("ooxml_client.status.Client") as client:
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("ooxml_client.status.runtime_command", return_value=["/abs/ooxml-engine"]),
+            patch("ooxml_client.status.Client") as client,
+        ):
             (Path(folder) / "license.json").write_text("{}", encoding="utf-8")
             client.return_value.man.side_effect = ClientError("runtime_unavailable", "missing")
             result = status(license_dir=folder)
@@ -106,14 +172,17 @@ class DistributionErrorTests(unittest.TestCase):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            patch.object(distribute, "runtime_command", return_value=["/abs/ooxml-engine"]),
             patch.object(distribute.subprocess, "run") as run,
         ):
             result = distribute.register_claude()
             self.assertEqual(result["agent"], "claude")
+            self.assertIn("ooxml status && ooxml probe --profile core", result["next"][1])
             run.return_value.check_returncode.return_value = None
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            patch.object(distribute, "runtime_command", return_value=["/abs/ooxml-engine"]),
             patch.object(distribute.subprocess, "run", side_effect=OSError("failed")),
             self.assertRaises(ClientError),
         ):
@@ -122,7 +191,10 @@ class DistributionErrorTests(unittest.TestCase):
     def test_codex_dry_run_and_write_failure(self):
         with tempfile.TemporaryDirectory() as folder:
             config = Path(folder) / "config.toml"
-            with patch.object(distribute, "CODEX_CONFIG", config):
+            with (
+                patch.object(distribute, "CODEX_CONFIG", config),
+                patch.object(distribute, "runtime_command", return_value=["/abs/ooxml-engine"]),
+            ):
                 result = distribute.register_codex(dry_run=True)
                 self.assertTrue(result["dry_run"])
                 with patch.object(Path, "write_text", side_effect=OSError("read only")):

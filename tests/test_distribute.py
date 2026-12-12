@@ -124,32 +124,49 @@ class InstallSkillTests(unittest.TestCase):
 
 
 class RegisterTests(unittest.TestCase):
+    def _runtime(self):
+        return patch.object(
+            distribute,
+            "runtime_command",
+            return_value=["/abs/ooxml-engine", "serve", "--transport", "stdio"],
+        )
+
     def test_claude_dry_run_prints_command_without_executing(self):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            self._runtime(),
         ):
             result = distribute.register_claude(dry_run=True)
         self.assertTrue(result["dry_run"])
-        self.assertEqual(result["command"][0], "/fake/claude")
-        self.assertIn("ooxml", result["command"])
-        self.assertEqual(result["command"][-1], "core")
+        self.assertEqual(result["planned_command"][0], "/fake/claude")
+        self.assertNotIn("command", result)
+        self.assertNotIn("next", result)
+        self.assertIn("ooxml", result["planned_command"])
+        self.assertEqual(result["planned_command"][-1], "core")
 
     def test_runtime_python_is_carried_into_the_registration(self):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            patch.object(distribute, "runtime_command", return_value=["/abs/bin/python", "-I"]),
         ):
             result = distribute.register_claude(dry_run=True, runtime_python="/abs/bin/python")
-        self.assertIn("--runtime-python=/abs/bin/python", result["command"])
+        command = result["planned_command"]
+        index = command.index("--runtime-python")
+        self.assertEqual(command[index + 1], "/abs/bin/python")
 
-    def test_native_runtime_is_carried_into_the_registration(self):
+    def test_native_runtime_resolution_is_carried_into_registration(self):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            self._runtime() as resolver,
         ):
-            result = distribute.register_claude(dry_run=True, runtime_executable="/abs/ooxml-engine")
-        self.assertIn("--runtime-executable=/abs/ooxml-engine", result["command"])
+            result = distribute.register_claude(dry_run=True)
+        command = result["planned_command"]
+        index = command.index("--runtime-executable")
+        self.assertEqual(command[index + 1], "/abs/ooxml-engine")
+        resolver.assert_called_once_with(None, None)
 
     def test_claude_missing_binary_fails(self):
         with patch.object(distribute.shutil, "which", return_value=None):
@@ -194,6 +211,7 @@ class RegisterTests(unittest.TestCase):
             with (
                 patch.object(distribute, "CODEX_CONFIG", config),
                 patch.object(distribute.shutil, "which", return_value=None),
+                self._runtime(),
             ):
                 result = distribute.register_codex()
                 text = config.read_text(encoding="utf-8")
@@ -201,6 +219,15 @@ class RegisterTests(unittest.TestCase):
                 self.assertIn("command", text)
                 self.assertIn("args", text)
                 self.assertEqual(result["config"], str(config))
+                self.assertIn("command", result)
+                self.assertEqual(
+                    result["next"],
+                    [
+                        "Restart the Codex session to drop old stdio child processes.",
+                        "Run: ooxml status && ooxml probe --profile core",
+                        'Then call: ooxml_man(topic="protocol-manifest")',
+                    ],
+                )
                 with self.assertRaises(ValueError):
                     distribute.register_codex()
                 distribute.register_codex(force=True)
@@ -223,6 +250,11 @@ class CliWiringTests(unittest.TestCase):
         with (
             patch.object(distribute.shutil, "which", return_value="/fake/claude"),
             patch.object(distribute, "_claude_listed", return_value=False),
+            patch.object(
+                distribute,
+                "runtime_command",
+                return_value=["/abs/ooxml-engine", "serve", "--transport", "stdio"],
+            ),
             contextlib.redirect_stdout(output),
         ):
             code = main(["register", "claude", "--dry-run"])

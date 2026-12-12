@@ -19,12 +19,21 @@ from PyPI automatically. For an air-gapped install, build a wheelhouse first
 (`pip download -d wheelhouse ./ooxml_client-*.whl`) and install with
 `pip install --no-index --find-links wheelhouse ./ooxml_client-*.whl`.
 
-Install your separately supplied Engine distribution, then set its Python
-executable path. Keep that environment separate from the client environment:
+Install your separately supplied Engine distribution. A native installation
+that places `ooxml-engine` beside the `ooxml` launcher is discovered
+automatically. Otherwise, set an explicit native executable or legacy Python
+runtime path:
 
 ```sh
+export OOXML_RUNTIME_EXECUTABLE=/absolute/path/to/bin/ooxml-engine
+# Legacy wheel-based runtime:
 export OOXML_RUNTIME_PYTHON=/absolute/path/to/installed-runtime/bin/python
 ```
+
+Explicit native configuration wins over explicit Python configuration.
+Auto-discovery runs only when neither is configured and checks the resolved
+launcher directory, the raw launcher directory, then
+`~/.local/ooxml/bin/ooxml-engine`.
 
 The client does not download an Engine or grant a commercial runtime license.
 Without an authorized runtime installation, it cannot edit documents. The
