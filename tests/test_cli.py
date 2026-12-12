@@ -388,9 +388,7 @@ class CapabilityPassthroughTests(unittest.TestCase):
             ["man", "--params", '{"topics": ["text.set_container"]}', "--topics", "text.set_container"]
         )
         self.assertEqual(code, 0)
-        factory.return_value.call.assert_called_once_with(
-            "ooxml_man", {"topics": ["text.set_container"]}
-        )
+        factory.return_value.call.assert_called_once_with("ooxml_man", {"topics": ["text.set_container"]})
 
     def test_man_empty_topics_fails_before_launch(self):
         code, factory, _, stderr = self._run(["man", "--topics", " , "])

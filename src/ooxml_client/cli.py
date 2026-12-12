@@ -14,6 +14,11 @@ from .apply_policy import (
     validate_apply_params,
 )
 from .cli_params import add_passthrough_flags, merge_cli_params
+from .cli_workspace import (
+    WORKSPACE_COMMANDS,
+    add_workspace_cli_parsers,
+    run_workspace_cli,
+)
 from .client import COMMANDS, Client
 from .transport import _invalid_constant
 from .errors import ClientError
@@ -112,6 +117,7 @@ def _parser():
     commands = parser.add_subparsers(dest="command", required=True)
     _operation_parsers(commands)
     _distribution_parsers(commands)
+    add_workspace_cli_parsers(commands)
     return parser
 
 
@@ -181,6 +187,8 @@ def _dispatch(args):
         )
     if args.command == "status":
         return runtime_status(args.runtime_python, args.runtime_executable, timeout=args.timeout)
+    if args.command in WORKSPACE_COMMANDS:
+        return run_workspace_cli(args)
     params = _runtime_params(args)
     if args.command == "apply":
         env_allow_in_place, env_allow_plan = flags_from_env()
