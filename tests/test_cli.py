@@ -17,6 +17,27 @@ from ooxml_client.errors import ClientError
 from ooxml_client.runtime import runtime_command
 
 
+class Utf8StdioTests(unittest.TestCase):
+    def test_main_reconfigures_ascii_stdio_to_utf8(self):
+        class Stream:
+            def __init__(self):
+                self.calls = []
+
+            def reconfigure(self, **kwargs):
+                self.calls.append(kwargs)
+
+        out, err = Stream(), Stream()
+        with (
+            patch("sys.stdout", out),
+            patch("sys.stderr", err),
+            patch("ooxml_client.cli._parser", side_effect=SystemExit(0)),
+        ):
+            with self.assertRaises(SystemExit):
+                main([])
+        self.assertEqual(out.calls, [{"encoding": "utf-8", "errors": "replace"}])
+        self.assertEqual(err.calls, [{"encoding": "utf-8", "errors": "replace"}])
+
+
 class CliTests(unittest.TestCase):
     def test_missing_runtime_is_a_nonzero_json_error(self):
         output, errors = io.StringIO(), io.StringIO()
