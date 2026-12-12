@@ -66,6 +66,15 @@ runtime starts. A valid explicit flag overrides an absent or equal JSON value.
   runtimes may reject the unknown operation or params; confirm support in the
   runtime catalogue rather than inferring it from the client version.
 
+## Multi-file workspace, sync, and batch commands
+
+- `ooxml workspace index <root> [--glob '**/*'] [--max-files 200] [--cache-dir <dir>]`
+- `ooxml workspace search <root> [--query <text>] [--kind <kind>] [--defined-name <name>] [--format <fmt>] [--limit 50]`
+- `ooxml workspace audit <root> [--no-layout] [--no-formulas] [--binding-file <path>]`
+- `ooxml sync check <binding.json> [--lineage-file <path>]`
+- `ooxml sync apply <binding.json> --output-dir <dir> [--lineage-out <path>] [--dry-run]`
+- `ooxml batch fill <template> --data <xlsx|json> --output-dir <dir> --output-pattern <pat> [--sheet <name>] [--cell-range <A1:Z9>] [--table-bindings <json>] [--dry-run]`
+
 ## Fallback rule
 
 Prefer the registered MCP server. Use the CLI when MCP is not reachable, for

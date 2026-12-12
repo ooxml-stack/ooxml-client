@@ -73,6 +73,27 @@ for each source. Reuse returned target paths; do not mix snapshots.
 - 编辑已有文件后，用 **1 次 `ooxml_diff(before, after)`** 确认非目标部件保全与
   零未解释漂移；**禁止**循环调用 `ooxml_view` 逐表/逐页/逐 XML 扫描未修改的内容。
 
+## Multi-file workspace operations
+
+For folders containing multiple DOCX/XLSX/PPTX files, prefer the runtime's
+multi-file L2 commands (CLI: `ooxml workspace`, `ooxml sync`, `ooxml batch`; or
+the standalone `mcp_workspace_server` tools) instead of writing custom directory
+traversal or mail-merge scripts:
+
+- `ooxml workspace index <dir>` — incrementally index Office files with an
+  out-of-tree SHA-256 cache.
+- `ooxml workspace search <dir> --query ... | --kind ... | --defined-name ...` —
+  search across files and return addressable `(rel_path, snapshot_id, target)`
+  coordinates for direct `ooxml_view` / `ooxml_apply` follow-up.
+- `ooxml workspace audit <dir>` — check structural validity, layout geometry
+  facts, XLSX formula cache health, and stale cross-document bindings.
+- `ooxml sync check|apply <binding.json> [--output-dir <dir>]` — deterministically
+  sync XLSX ranges into DOCX/PPTX tables, charts, and text slots with lineage
+  receipts while preserving target formatting.
+- `ooxml batch fill <template> --data <xlsx|json> --output-dir <dir> --output-pattern <pat>` —
+  derive N documents from one template and dataset with residual placeholder and
+  layout checks.
+
 ## Reading by format
 
 - PPTX: `ooxml_view(target="slides[N]", mode="summary")` returns the compact
