@@ -60,16 +60,18 @@ for each source. Reuse returned target paths; do not mix snapshots.
    and paragraph styles), prefer one `text.set_paragraphs` operation on `body`,
    `cell`, or `paragraph` targets instead of rewriting runs one by one.
 4. Validate: `ooxml_validate` with level `structural` or `semantic`; always validate
-   before delivering, and report findings before a result. Use `level="semantic"`
-   when checking layout geometry (`layout_geometry_facts`: PPTX out-of-bounds
-   shapes and overlapping text boxes; DOCX out-of-bounds tables and inline
-   images).
+   before delivering, and report findings before a result. `level="semantic"`
+   returns `status="passed"` (`passed=true`) when zero `ERROR` findings exist
+   while retaining all report-only `WARNING` findings and `layout_geometry_facts`
+   (PPTX out-of-bounds shapes and overlapping text boxes; DOCX out-of-bounds
+   tables and inline images).
 5. Verify edits once: 编辑已有文件后，用 **1 次 `ooxml_diff(before, after)`**
    确认非目标部件保全与零未解释漂移；**禁止**循环调用 `ooxml_view` 逐表/逐页/
    逐 XML 扫描未修改的内容。
 6. Render as needed: use `ooxml_render` for selected pages/slides when visual
-   confirmation matters. Render only current output, and describe the selected
-   scope accurately.
+   confirmation matters. Render only current output, include every physical page
+   containing modified content in `slides=[...]`, and inspect `artifact_binding`
+   and `render_parity` alongside the selected scope.
 
 ## Hard rules from paired benchmark
 
