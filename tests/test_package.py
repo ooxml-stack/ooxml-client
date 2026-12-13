@@ -32,10 +32,10 @@ EXAMPLES = {
     "examples/pptx-boundary-refusal.md",
 }
 CANONICAL_SHA256 = {
-    "SKILL.md": "e94f61c7fdef56f7c6438534039cff9da1754dbf6066bc0cd3407319f8da719f",
+    "SKILL.md": "2704a705d4f905a10910533a0276c158e1b6c9cff63c341656b7b5f80122107c",
     "skill-manifest.json": "e518fdc54d6c9d1b1e0b64983235384959ffff0dfaf20ce5049fe4bec4a248c8",
     "references/cli.md": "64fff17ed87d883aed4148fbbde0ce2eaf88493bc5cddcc382fa393d58c6c75b",
-    "references/mcp.md": "60f525bfe10dc45989a77aab5974a56b17bc5e75b43c1abb499926e741d3d92b",
+    "references/mcp.md": "985067ee67b15e4b99bd3a9d9ffdc48e52bb14c442bd2f1cb3ac6d6f9571a7c3",
     "references/boundaries.md": "6fcb614d31f58ff4f33ccced8b047032d864103ca600e2632f8fb8d8385f03c0",
     "examples/word-review.md": "5edd1bf72b334bde8668ccca1d1c435198682dadc548fafc24ef02d641ff69d3",
     "examples/excel-decision.md": "ca69c64aa2200d959567c670b0118061022a14bc09e8582145d0fca783b8a2ef",
