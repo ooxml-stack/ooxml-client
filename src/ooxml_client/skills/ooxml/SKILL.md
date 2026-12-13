@@ -106,7 +106,11 @@ traversal or mail-merge scripts:
 - `ooxml batch fill <template> --data <xlsx|json> --output-dir <dir> --output-pattern <pat>` —
   derive N documents from one template and dataset with residual placeholder and
   layout checks.
-- `ooxml mcp-workspace` — run the resolved engine's five-tool `ooxml-workspace`
+- `ooxml workspace assemble <manifest.json> --output <deck.pptx>` — assemble one
+  PPTX from explicit ordered section/source-slide selections. Use `--dry-run` to
+  validate and compile without writing, and `--lineage-out <lineage.json>` to
+  retain the complete slide map and validation evidence.
+- `ooxml mcp-workspace` — run the resolved engine's six-tool `ooxml-workspace`
   MCP server over stdio. `ooxml register codex --workspace` (or
   `ooxml register claude --workspace`) adds it beside the core `ooxml` server.
 
@@ -125,6 +129,11 @@ traversal or mail-merge scripts:
 The bulk table and slide-text operations above require an M3-capable runtime.
 Older runtimes may reject the unknown operation or params; inspect the runtime
 catalogue before relying on them. Do not infer support from the client version.
+
+## New in 0.1.67
+`ooxml workspace assemble` builds a deck from a strict manifest with explicit
+section ordering, source slides, layout indices, note/background copying, and
+optional retheme mappings. It validates the output before returning lineage.
 
 ## New in 0.1.66
 XLSX `pivot.create` creates worksheet-source pivots.

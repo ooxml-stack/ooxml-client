@@ -8,7 +8,7 @@ from .errors import ClientError, OperationError
 
 __all__ = ["Client", "ClientError", "OperationError"]
 
-_FALLBACK_VERSION = "0.1.66"
+_FALLBACK_VERSION = "0.1.67"
 
 try:
     __version__ = _package_version("ooxml-client")

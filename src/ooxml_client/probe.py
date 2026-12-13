@@ -17,6 +17,7 @@ WORKSPACE_TOOLS = (
     "ooxml_workspace_audit",
     "ooxml_workspace_sync",
     "ooxml_workspace_batch",
+    "ooxml_workspace_assemble_deck",
 )
 
 
@@ -125,7 +126,7 @@ def _probe_failures(profile, server, listed, call, payload):
     failures = []
     if not isinstance(server.get("version"), str) or not server["version"]:
         failures.append("server_version_missing")
-    expected_count = {"core": 8, "workflow": 10, "workspace": 5}[profile]
+    expected_count = {"core": 8, "workflow": 10, "workspace": 6}[profile]
     if len(listed.tools) != expected_count:
         failures.append("tool_count_mismatch")
     if call.isError:

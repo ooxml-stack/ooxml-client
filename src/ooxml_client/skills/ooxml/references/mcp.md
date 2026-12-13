@@ -1,13 +1,13 @@
 # MCP reference
 
 The client registers the engine's MCP server over stdio (local only; there is no
-remote MCP). Both profiles run on the customer Mac and share one license state.
+remote MCP). All profiles run on the customer Mac and share one license state.
 
 ## Profiles
 
 - default (core): the analysis/constrained-apply tool set registered as `ooxml`.
 - workflow: the session workflow tool set registered as `ooxml-workflow`.
-- workspace: the five multi-file tools registered as `ooxml-workspace`.
+- workspace: the six multi-file tools registered as `ooxml-workspace`.
 
 ## Agent registration
 
@@ -18,10 +18,16 @@ remote MCP). Both profiles run on the customer Mac and share one license state.
 - Re-run with `--force` to replace the selected server entry; back up the
   previous configuration first (the launcher does this).
 
-`ooxml mcp-workspace` starts that same five-tool server over stdio. Probe it
+`ooxml mcp-workspace` starts that same six-tool server over stdio. Probe it
 with `ooxml probe --profile workspace`; the handshake requires exactly
 `ooxml_workspace_index`, `ooxml_workspace_search`, `ooxml_workspace_audit`,
-`ooxml_workspace_sync`, and `ooxml_workspace_batch`, plus runtime/build identity.
+`ooxml_workspace_sync`, `ooxml_workspace_batch`, and
+`ooxml_workspace_assemble_deck`, plus runtime/build identity.
+
+The assemble tool accepts a manifest object or manifest path, an explicit output
+path, optional lineage output, and dry-run mode. The equivalent CLI form is
+`ooxml workspace assemble <manifest.json> --output <deck.pptx>` with optional
+`--lineage-out` and `--dry-run`.
 
 ## Discovery
 

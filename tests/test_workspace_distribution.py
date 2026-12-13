@@ -34,8 +34,10 @@ class _ServerInfo:
 
 
 class _WorkspaceSession:
+    tools = WORKSPACE_TOOLS
+
     def __init__(self, *_args):
-        names = list(WORKSPACE_TOOLS)
+        names = list(self.tools)
         payload = {
             "kind": "workspace_index",
             "runtime_version": "0.1.66",
@@ -63,6 +65,10 @@ class _WorkspaceSession:
 
     async def call_tool(self, *_args, **_kwargs):
         return self.call
+
+
+class _MissingAssembleWorkspaceSession(_WorkspaceSession):
+    tools = tuple(name for name in WORKSPACE_TOOLS if name != "ooxml_workspace_assemble_deck")
 
 
 class WorkspaceRuntimeTests(unittest.TestCase):
@@ -124,7 +130,7 @@ class WorkspaceProbeTests(unittest.TestCase):
         self.assertEqual(env["OOXML_RUNTIME_EXECUTABLE"], "/engine")
         self.assertEqual(env["PYTHONUTF8"], "1")
 
-    def test_workspace_probe_handshakes_five_tools(self):
+    def test_workspace_probe_handshakes_six_tools(self):
         with (
             patch("ooxml_client.probe.workspace_command", return_value=["runtime"]),
             patch("ooxml_client.probe.stdio_client", return_value=_AsyncContext(("read", "write"))),
@@ -134,10 +140,23 @@ class WorkspaceProbeTests(unittest.TestCase):
             result = asyncio.run(probe("workspace"))
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["profile"], "workspace")
-        self.assertEqual(result["tool_count"], 5)
+        self.assertEqual(result["tool_count"], 6)
         self.assertEqual(result["tools"], list(WORKSPACE_TOOLS))
+        self.assertIn("ooxml_workspace_assemble_deck", result["tools"])
         self.assertEqual(result["runtime_version"], "0.1.66")
         self.assertTrue(result["build_id"].startswith("sha256:"))
+
+    def test_workspace_probe_fails_closed_when_assemble_tool_is_missing(self):
+        with (
+            patch("ooxml_client.probe.workspace_command", return_value=["runtime"]),
+            patch("ooxml_client.probe.stdio_client", return_value=_AsyncContext(("read", "write"))),
+            patch("ooxml_client.probe.ClientSession", _MissingAssembleWorkspaceSession),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            result = asyncio.run(probe("workspace"))
+        self.assertEqual(result["status"], "failed")
+        self.assertIn("tool_count_mismatch", result["failures"])
+        self.assertIn("workspace_tool_names_mismatch", result["failures"])
 
 
 class WorkspaceRegistrationTests(unittest.TestCase):
