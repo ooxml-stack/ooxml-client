@@ -16,8 +16,8 @@ WORKSPACE_TOOLS = (
     "ooxml_workspace_search",
     "ooxml_workspace_audit",
     "ooxml_workspace_sync",
-    "ooxml_workspace_batch",
     "ooxml_workspace_assemble_deck",
+    "ooxml_workspace_batch",
 )
 
 

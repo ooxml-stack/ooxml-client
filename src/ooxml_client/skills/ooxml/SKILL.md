@@ -130,7 +130,7 @@ The bulk table and slide-text operations above require an M3-capable runtime.
 Older runtimes may reject the unknown operation or params; inspect the runtime
 catalogue before relying on them. Do not infer support from the client version.
 
-## New in 0.1.67
+## New in 0.1.68
 `ooxml workspace assemble` builds a deck from a strict manifest with explicit
 section ordering, source slides, layout indices, note/background copying, and
 optional retheme mappings. It validates the output before returning lineage.
