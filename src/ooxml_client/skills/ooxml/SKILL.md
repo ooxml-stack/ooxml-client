@@ -126,6 +126,14 @@ The bulk table and slide-text operations above require an M3-capable runtime.
 Older runtimes may reject the unknown operation or params; inspect the runtime
 catalogue before relying on them. Do not infer support from the client version.
 
+## New in 0.1.66
+XLSX `pivot.create` creates worksheet-source pivots.
+XLSX `slicer.add` attaches one pivot or table slicer.
+PPTX `shape.add_chartex` creates treemap, sunburst, waterfall, or funnel charts.
+DOCX `chart.add` creates editable native charts.
+DOCX `section.set_watermark` applies exactly one text, image, or clear mode.
+DOCX `document.add_toc` writes a TOC field seeded with current heading text.
+
 ## XLSX recalculation
 
 Apply defaults to `recalculate="affected"` for XLSX outputs. This recalculates
