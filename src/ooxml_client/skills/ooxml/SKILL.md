@@ -130,6 +130,13 @@ The bulk table and slide-text operations above require an M3-capable runtime.
 Older runtimes may reject the unknown operation or params; inspect the runtime
 catalogue before relying on them. Do not infer support from the client version.
 
+## New in 0.1.69 (requires engine 0.1.72+)
+PPTX `animation.add` adds entrance animations with explicit `duration_ms` and `delay_ms` (including `on_click` numeric delays and `after_previous`/`with_previous` sequencing).
+PPTX `slide.set_transition` sets transition effects, `advance_time_ms`, `advance_on_click`, and optional native `.wav` sound embedding.
+PPTX `shape.add_freeform` creates custom vector paths in an explicit fixed coordinate domain (`path_width`, `path_height`, `moveTo`/`lineTo`/`cubicBezTo`/`arcTo`/`close`).
+XLSX `cell.set_formula` supports `dynamic_array=true` for native Excel 365 `FILTER(...)` spill arrays with `xl/metadata.xml` (`XLDAPR`), `#SPILL!` blocker collapse, and dependent recalculation.
+DOCX `font.embed` embeds TTF/OTF fonts as ODTTF (`word/fonts/fontN.odttf`, `fontTable.xml`, `embedTrueTypeFonts`) with `OS/2 fsType` rights and `cmap` `required_chars` validation.
+
 ## New in 0.1.68
 `ooxml workspace assemble` builds a deck from a strict manifest with explicit
 section ordering, source slides, layout indices, note/background copying, and
